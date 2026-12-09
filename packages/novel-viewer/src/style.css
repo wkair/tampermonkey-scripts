@@ -1,0 +1,29 @@
+#nv-launch, #nv-reader button, #nv-reader select {
+  font: 500 15px/1.3 system-ui, sans-serif; min-height: 44px; padding: 6px 12px;
+  background: var(--nv-panel, #fff); color: var(--nv-ink, #262724);
+  border: 1px solid #8888; border-radius: 10px; cursor: pointer;
+}
+#nv-launch { position: fixed; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 99999; box-shadow: 0 2px 12px #0002; }
+#nv-reader { --nv-bg:#fff; --nv-panel:#fafafa; --nv-ink:#262724; position: fixed; inset: 0; z-index: 2147483646; background: var(--nv-bg); color: var(--nv-ink); font: 16px/1.5 system-ui,sans-serif; }
+#nv-reader[data-theme=paper] { --nv-bg:#f3ead6; --nv-panel:#fff5e1; --nv-ink:#382e21; }
+#nv-reader[data-theme=dark] { --nv-bg:#191b1c; --nv-panel:#292c2d; --nv-ink:#e6e3dc; }
+#nv-reader [hidden], #nv-launch[hidden] { display:none !important; }
+#nv-scroll { position:absolute; inset: max(12px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom)); overflow:auto; overscroll-behavior:contain; overflow-anchor:none; scrollbar-width:thin; }
+#nv-reader[data-mode=page] #nv-scroll { overflow:hidden; touch-action:pinch-zoom; }
+#nv-reader .theme-novel-content { box-sizing:border-box; width:100%; max-width:var(--nv-width); padding:6px clamp(16px,4vw,40px); margin:auto; min-height:0; background:transparent; color:var(--nv-ink); --theme-novel-text-color:var(--nv-ink); --novel-think-color:var(--nv-ink); line-height:var(--nv-leading); }
+#nv-reader[data-theme=dark] .theme-novel-content { --theme-novel-link-color:#a9cfff; }
+#nv-end { display:block; margin:16px auto 24px; }
+#nv-menu { position:absolute; bottom:max(10px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 16px); max-height:85%; overflow:auto; box-sizing:border-box; padding:10px; background:var(--nv-panel); border:1px solid #8886; border-radius:16px; box-shadow:0 6px 24px #0003; }
+#nv-menu nav, #nv-settings { display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:center; }
+#nv-reader button:disabled { opacity:.45; cursor:default; }
+#nv-reader button[aria-pressed=true] { background:var(--nv-ink); color:var(--nv-bg); }
+#nv-reader :focus-visible, #nv-launch:focus-visible { outline:3px solid #528bc9; outline-offset:1px; }
+#nv-info { text-align:center; margin:0 0 6px; font-size:14px; }
+#nv-settings { padding-top:8px; }
+#nv-settings label { margin:0; font:inherit; }
+#nv-menu button[aria-pressed]::before {
+  content:""; display:inline-block; width:12px; height:16px; margin-right:6px;
+  background:currentColor; vertical-align:-2px;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%,0 0,15% 12%,15% 80%,50% 62%,85% 80%,85% 12%,15% 12%);
+}
+#nv-menu button[aria-pressed=true]::before { clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }

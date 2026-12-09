@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 뷰어 (새 테마 호환 수정본)
 // @namespace    https://greasyfork.org/ko/users/713014-nanikit
-// @version      261123000006
+// @version      261209000002
 // @author       nanikit (original), compatibility patch
 // @description  두 쪽 보기. i: 열기/닫기, j/k: 다음/이전 두 쪽.
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/comic-viewer/dist/comic-viewer.user.js
@@ -25,7 +25,8 @@
 (function() {
 	"use strict";
 	(() => {
-		const VERSION = "261123000006";
+		const VERSION = "261209000002";
+		const BOOKMARK_SELECTOR = "button[data-theme-episode-bookmark]";
 		const SPREAD_RATIO = 1.2;
 		const RESUME_KEY = "toki-viewer.resume-episode";
 		const COVER_KEY = "toki-viewer.first-page-alone";
@@ -160,7 +161,7 @@
 		}
 		function observeSource(callback) {
 			const roots = "[data-theme-viewer-images], .theme-viewer-images, .vw-imgs, div.view-padding, #theme-viewer-data";
-			const episodeControls = "a.theme-viewer-prev, a.theme-viewer-next, .vw-act, #goPrevBtn, #goNextBtn";
+			const episodeControls = `a.theme-viewer-prev, a.theme-viewer-next, .vw-act, #goPrevBtn, #goNextBtn, ${BOOKMARK_SELECTOR}`;
 			const added = roots + ", .theme-viewer-nav, .toon-nav, " + episodeControls;
 			const observer = new MutationObserver((records) => {
 				if (records.some((record) => {
@@ -285,6 +286,7 @@
 				episodeRight: ["m6 6 6 6-6 6m6-12 6 6-6 6"],
 				rtl: ["M20 7H4m5-5L4 7l5 5M4 17h16m-5-5 5 5-5 5"],
 				ltr: ["M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"],
+				bookmark: ["M6 3h12v18l-6-4-6 4z"],
 				cover: ["M12 5v15M3 4h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v15h-6a3 3 0 0 0-3 2 3 3 0 0 0-3-2H3Z"],
 				expand: ["M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"],
 				collapse: ["M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"],
@@ -407,6 +409,10 @@
 				start = [...getStarts()].reverse().find((index) => index <= start) ?? 0;
 				draw();
 			}, report);
+			const bookmark = makeButton("회차 책갈피", () => {
+				const source = document.querySelector(BOOKMARK_SELECTOR);
+				if (source?.getAttribute("aria-disabled") !== "true") source?.click();
+			}, report);
 			const closeButton = makeButton("닫기", close, report);
 			const fullscreenButton = makeButton("전체화면", toggleFullscreen, report);
 			const pager = document.createElement("div");
@@ -414,7 +420,7 @@
 			pager.append(previousEpisode, previous, count, next, nextEpisode);
 			const tools = document.createElement("div");
 			tools.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;max-width:100%";
-			tools.append(fitButton, direction, pairing, fullscreenButton, closeButton);
+			tools.append(fitButton, direction, pairing, bookmark, fullscreenButton, closeButton);
 			toolbar.append(pager, tools);
 			setToolIcon(closeButton, "닫기", "close");
 			function updateFullscreenButton(event) {
@@ -811,6 +817,13 @@
 				next.disabled = !starts.length || start === starts.at(-1);
 				previousEpisode.disabled = !findEpisodeControl("previous");
 				nextEpisode.disabled = !findEpisodeControl("next");
+				const sourceBookmark = document.querySelector(BOOKMARK_SELECTOR);
+				bookmark.hidden = !sourceBookmark;
+				if (sourceBookmark) {
+					bookmark.disabled = sourceBookmark.disabled || sourceBookmark.getAttribute("aria-disabled") === "true";
+					bookmark.setAttribute("aria-pressed", String(sourceBookmark.getAttribute("aria-pressed") === "true"));
+					setToolIcon(bookmark, sourceBookmark.getAttribute("aria-label") || sourceBookmark.title || "회차 책갈피", "bookmark");
+				} else bookmark.style.display = "none";
 				pairing.setAttribute("aria-pressed", String(cover));
 				setToolIcon(previous, "이전 2쪽", rtl ? "right" : "left");
 				setToolIcon(next, "다음 2쪽", rtl ? "left" : "right");

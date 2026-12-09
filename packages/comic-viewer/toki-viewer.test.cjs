@@ -1569,3 +1569,34 @@ test('boundary menu gestures follow LTR direction and cover pairing', t => {
   assert.equal(toolbar.hidden, false);
   assert.deepEqual(h.pages(), ['2', '3']);
 });
+
+test('bookmark follows the native episode button and delegates each activation', async t => {
+  const h = harness(t);
+  h.open();
+  const bookmark = h.button('회차 책갈피');
+  assert.equal(bookmark.hidden, true);
+  const source = h.d.createElement('button');
+  source.dataset.themeEpisodeBookmark = '';
+  source.setAttribute('aria-label', '이 회차 책갈피 저장');
+  let clicks = 0;
+  source.onclick = () => {
+    clicks++;
+    source.setAttribute('aria-pressed', String(clicks % 2 === 1));
+  };
+  h.d.body.prepend(source);
+  await settle();
+  assert.equal(bookmark.hidden, false);
+  assert.equal(bookmark.title, '이 회차 책갈피 저장');
+  for (const pressed of ['true', 'false']) {
+    bookmark.click();
+    await settle();
+    assert.equal(bookmark.getAttribute('aria-pressed'), pressed);
+  }
+  assert.equal(clicks, 2);
+  source.disabled = true;
+  await settle();
+  assert.equal(bookmark.disabled, true);
+  source.remove();
+  await settle();
+  assert.equal(bookmark.hidden, true);
+});

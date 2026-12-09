@@ -11,6 +11,8 @@
     "build:comic-viewer": "npm run build --workspace=packages/comic-viewer",
     "build:all": "npm run build --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "test:comic-viewer": "npm test --workspace=packages/comic-viewer"
+    "test:comic-viewer": "npm test --workspace=packages/comic-viewer",
+    "build:novel-viewer": "npm run build --workspace=packages/novel-viewer",
+    "dev:novel-viewer": "npm run dev --workspace=packages/novel-viewer"
   }
 }

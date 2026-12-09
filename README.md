@@ -50,3 +50,11 @@ npm run test:build --workspace=packages/comic-viewer
 ```
 
 호환성 테스트와 빌드된 설치 파일의 메타데이터·실행을 검사합니다. jsdom을 사용하며 실제 브라우저 렌더링이나 이미지 다운로드를 검증하지 않습니다. 사용법은 [뷰어 README](packages/comic-viewer/README.md), 후속 작업은 [작업 인계](packages/comic-viewer/HANDOFF.md)를 참고하세요.
+
+## 소설 뷰어
+
+뉴토끼 소설 회차에서 **소설 뷰어** 또는 `i`로 엽니다. 좌우 탭과 `j/k`로 쪽을 넘기고, 가운데 탭이나 `m`으로 메뉴를 엽니다. 한 쪽씩 보기에서는 **설정 → 탭 방향**에서 오른쪽 또는 왼쪽을 다음 쪽으로 지정할 수 있습니다. 회차 이동은 `l/h`, 닫기는 `Esc`입니다. 메뉴의 **책갈피**는 사이트의 현재 회차 책갈피 버튼을 호출합니다. 보기 방식과 독서 위치는 브라우저에 저장되며, 글자 크기와 말풍선은 사이트 설정을 사용합니다.
+
+`npm run build:novel-viewer`로 설치 파일을 생성합니다. 새 버전을 배포할 때는 `packages/novel-viewer/userscript.json`의 버전을 올려 빌드하고 소스와 설치 파일을 함께 main에 반영합니다. Tampermonkey는 아래 파일의 버전을 확인해 자동 업데이트합니다.
+
+[소설 뷰어 GitHub 설치·업데이트 주소](https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js)

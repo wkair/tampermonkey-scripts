@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/preview/icon-menu.css">
+<title>소설 뷰어 · 메뉴 시안</title>
+<style>
+  body { margin:0; color:#292b25; background:#fbfaf6; font:17px/1.8 system-ui,sans-serif }
+  main { max-width:720px; margin:auto; padding:24px }
+</style>
+<main>
+<h1 class="theme-novel-title"></h1>
+<nav class="theme-novel-nav"><a rel="prev">이전화</a> <a rel="next">다음화</a> <button data-theme-episode-bookmark aria-pressed="false">책갈피</button></nav>
+<button data-theme-novel-font="-1">글자 −</button><b data-theme-novel-font-label>18px</b><button data-theme-novel-font="1">글자 +</button>
+<button data-theme-novel-bubbles hidden></button>
+<div class="theme-novel-content" data-theme-novel-content data-theme-novel-rendered="1"></div>
+</main>
+<script type="module">
+const chapter = Number(location.pathname.match(/\/novel\/1\/(\d+)/)?.[1]) || 2;
+history.replaceState(history.state,'','/novel/1/'+chapter);
+const title = ['문 앞의 편지','비가 그친 서점','빈 우편함에서 발견한 오래된 편지 한 통과 비가 그친 뒤에야 문을 여는 골목 끝 작은 서점의 마지막 손님'][chapter-1];
+document.querySelector('h1').textContent = chapter===3 ? title+' '+chapter+'화' : chapter+'화 · '+title;
+for (const [rel,n] of [['prev',chapter-1],['next',chapter+1]]) {
+  const a=document.querySelector('[rel='+rel+']');
+  if (n>=1 && n<=3) a.href='/novel/1/'+n;
+  else a.remove();
+}
+const book=document.querySelector('[data-theme-episode-bookmark]');
+book.dataset.bookmarkEpisodeNumber = String(chapter);
+function sync() { book.setAttribute('aria-pressed',String(sessionStorage.previewBookmark===String(chapter))); }
+book.onclick=()=>{sessionStorage.previewBookmark=book.getAttribute('aria-pressed')==='true'?'':chapter;sync()};
+sync();
+const host=document.querySelector('[data-theme-novel-content]');
+const root=host.attachShadow({mode:'closed'});
+root.innerHTML='<style>:host{font-size:var(--sample-size,18px);font-family:"Nanum Myeongjo",serif}article{padding-block:clamp(18px,5vh,54px)} h2{font-size:1.7em;margin:0 0 1.35em}p{margin:0 0 1.15em;word-break:keep-all;overflow-wrap:break-word}</style><article><h2></h2></article>';
+const article=root.querySelector('article');
+article.querySelector('h2').textContent=title;
+const lines=['문을 열자 젖은 나무 냄새가 났다. 어제 덮어 둔 책은 계산대 모서리에 그대로 놓여 있었다.','비는 새벽에 그친 모양이었다. 유리창 끝에 매달린 물방울 하나가 간판의 글씨를 거꾸로 비췄다.','나는 창가의 의자를 펴고 책 사이에 끼워 둔 편지를 꺼냈다. 봉투 귀퉁이에 익숙한 이름이 보였다.','“오늘은 조금 일찍 여셨네요.” 문가에 선 사람이 접은 우산을 가볍게 흔들었다.','그는 주머니에서 오래된 영수증을 꺼냈다. 뒷면에는 서가의 번호와 작게 그린 별 하나가 있었다.'];
+for(let i=0;i<35;i++){const p=document.createElement('p');p.textContent=lines[i%lines.length];article.append(p)}
+let size=18;
+document.querySelectorAll('[data-theme-novel-font]').forEach(b=>b.onclick=()=>{
+  size=Math.min(32,Math.max(14,size+Number(b.dataset.themeNovelFont)));
+  host.style.setProperty('--sample-size',size+'px');
+  document.querySelector('[data-theme-novel-font-label]').textContent=size+'px';
+});
+await import('/dist/novel-viewer.user.js');
+if (!document.querySelector('#nv-reader')) document.querySelector('#nv-launch').click();
+document.querySelector('#nv-reader').dispatchEvent(new KeyboardEvent('keydown',{key:'m',bubbles:true}));
+await import('/preview/icon-menu.js');
+</script>
+</html>
