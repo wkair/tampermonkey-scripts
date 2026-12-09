@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "261209000002";
+  const VERSION = "261209000003";
   const BOOKMARK_SELECTOR = "button[data-theme-episode-bookmark]";
   const SPREAD_RATIO = 1.2;
   const RESUME_KEY = "toki-viewer.resume-episode";

@@ -1,6 +1,6 @@
 # 토끼 뷰어 작업 인계
 
-이 패키지는 `tampermonkey-scripts/packages/comic-viewer`에 있습니다. 소스는 `src/main.js`, 메타데이터는 `userscript.json`, 최종 스크립트는 `dist/comic-viewer.user.js`이며, 현재 버전은 `261209000002`입니다.
+이 패키지는 `tampermonkey-scripts/packages/comic-viewer`에 있습니다. 소스는 `src/main.js`, 메타데이터는 `userscript.json`, 최종 스크립트는 `dist/comic-viewer.user.js`이며, 현재 버전은 `261209000003`입니다.
 
 ## 사용자가 원하는 동작
 

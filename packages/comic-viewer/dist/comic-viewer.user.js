@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 뷰어 (새 테마 호환 수정본)
 // @namespace    https://greasyfork.org/ko/users/713014-nanikit
-// @version      261209000002
+// @version      261209000003
 // @author       nanikit (original), compatibility patch
 // @description  두 쪽 보기. i: 열기/닫기, j/k: 다음/이전 두 쪽.
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/comic-viewer/dist/comic-viewer.user.js
@@ -25,7 +25,7 @@
 (function() {
 	"use strict";
 	(() => {
-		const VERSION = "261209000002";
+		const VERSION = "261209000003";
 		const BOOKMARK_SELECTOR = "button[data-theme-episode-bookmark]";
 		const SPREAD_RATIO = 1.2;
 		const RESUME_KEY = "toki-viewer.resume-episode";

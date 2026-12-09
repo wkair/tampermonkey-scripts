@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 소설 뷰어
 // @namespace    https://github.com/wkair/tampermonkey-scripts
-// @version      261209000003
+// @version      261209000004
 // @description  소설 한 쪽 보기와 이어읽기, 회차 이동 및 사이트 책갈피
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
 // @updateURL    https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
