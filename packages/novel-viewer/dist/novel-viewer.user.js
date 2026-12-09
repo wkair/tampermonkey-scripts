@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 소설 뷰어
 // @namespace    https://github.com/wkair/tampermonkey-scripts
-// @version      261209000004
+// @version      261209000005
 // @description  소설 한 쪽 보기와 이어읽기, 회차 이동 및 사이트 책갈피
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
 // @updateURL    https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
@@ -13,7 +13,84 @@
 
 (function() {
 	"use strict";
-	var style_default = "#nv-launch,#nv-reader button,#nv-reader select{background:var(--nv-panel,#fff);min-height:44px;color:var(--nv-ink,#262724);cursor:pointer;border:1px solid #8888;border-radius:10px;padding:6px 12px;font:500 15px/1.3 system-ui,sans-serif}#nv-launch{right:16px;bottom:max(18px, env(safe-area-inset-bottom));z-index:99999;position:fixed;box-shadow:0 2px 12px #0002}#nv-reader{--nv-bg:#fff;--nv-panel:#fafafa;--nv-ink:#262724;z-index:2147483646;background:var(--nv-bg);color:var(--nv-ink);font:16px/1.5 system-ui,sans-serif;position:fixed;inset:0}#nv-reader[data-theme=paper]{--nv-bg:#f3ead6;--nv-panel:#fff5e1;--nv-ink:#382e21}#nv-reader[data-theme=dark]{--nv-bg:#191b1c;--nv-panel:#292c2d;--nv-ink:#e6e3dc}#nv-reader [hidden],#nv-launch[hidden]{display:none!important}#nv-scroll{inset:max(12px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom));overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;position:absolute;overflow:auto}#nv-reader[data-mode=page] #nv-scroll{touch-action:pinch-zoom;overflow:hidden}#nv-reader .theme-novel-content{box-sizing:border-box;width:100%;max-width:var(--nv-width);min-height:0;color:var(--nv-ink);--theme-novel-text-color:var(--nv-ink);--novel-think-color:var(--nv-ink);line-height:var(--nv-leading);background:0 0;margin:auto;padding:6px clamp(16px,4vw,40px)}#nv-reader[data-theme=dark] .theme-novel-content{--theme-novel-link-color:#a9cfff}#nv-end{margin:16px auto 24px;display:block}#nv-menu{bottom:max(10px, env(safe-area-inset-bottom));box-sizing:border-box;background:var(--nv-panel);border:1px solid #8886;border-radius:16px;width:max-content;max-width:calc(100% - 16px);max-height:85%;padding:10px;position:absolute;left:50%;overflow:auto;transform:translate(-50%);box-shadow:0 6px 24px #0003}#nv-menu nav,#nv-settings{flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;display:flex}#nv-reader button:disabled{opacity:.45;cursor:default}#nv-reader button[aria-pressed=true]{background:var(--nv-ink);color:var(--nv-bg)}#nv-reader :focus-visible,#nv-launch:focus-visible{outline-offset:1px;outline:3px solid #528bc9}#nv-info{text-align:center;margin:0 0 6px;font-size:14px}#nv-settings{padding-top:8px}#nv-settings label{font:inherit;margin:0}#nv-menu button[aria-pressed]:before{content:\"\";vertical-align:-2px;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%,0 0,15% 12%,15% 80%,50% 62%,85% 80%,85% 12%,15% 12%);background:currentColor;width:12px;height:16px;margin-right:6px;display:inline-block}#nv-menu button[aria-pressed=true]:before{clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}";
+	function configureMenu(menu) {
+		const nav = menu.querySelector("nav");
+		const paths = {
+			"이전화": "M12 6l-6 6 6 6 M19 6l-6 6 6 6",
+			"이전 쪽": "M15 5l-7 7 7 7",
+			"다음 쪽": "M9 5l7 7-7 7",
+			"다음화": "M5 6l6 6-6 6 M12 6l6 6-6 6",
+			"책갈피": "M6 4h12v17l-6-4-6 4z",
+			"설정": "M4 7h7m4 0h5 M4 17h3m4 0h9 M11 4v6 M9 14v6",
+			"닫기": "M6 6l12 12 M18 6L6 18"
+		};
+		for (const button of nav.querySelectorAll("button")) {
+			const label = button.textContent;
+			button.title = label;
+			if (!button.hasAttribute("aria-label")) button.setAttribute("aria-label", label);
+			button.innerHTML = "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"" + paths[label] + "\"/></svg>";
+		}
+		const chapterTitle = document.createElement("span");
+		chapterTitle.className = "nv-chapter-title";
+		const chapterHeading = document.createElement("div");
+		chapterHeading.className = "nv-chapter-heading";
+		const chapterNumber = document.createElement("strong");
+		chapterNumber.className = "nv-chapter-number";
+		chapterHeading.append(chapterNumber, chapterTitle);
+		menu.prepend(chapterHeading);
+		const pageNumber = document.createElement("span");
+		pageNumber.className = "nv-page-number";
+		function updateHeader(position) {
+			pageNumber.textContent = position;
+			const title = document.querySelector(".theme-novel-title")?.textContent.trim() || "";
+			const raw = document.querySelector("[data-theme-episode-bookmark]")?.dataset.bookmarkEpisodeNumber;
+			const first = title.match(/^(?:제\s*)?(\d+)\s*화(?:\s*[·:]\s*|\s+|$)/);
+			const last = title.match(/(?:^|\s*[·:]\s*|\s+)(?:제\s*)?(\d+)\s*화$/);
+			const number = /^\d+$/.test(raw) ? raw : (last || first)?.[1];
+			chapterNumber.hidden = !number;
+			chapterNumber.textContent = number ? number + "화" : "";
+			const match = [last, first].find((m) => m && m[1] === number);
+			chapterTitle.textContent = match ? title.replace(match[0], "").trim() : title;
+			chapterTitle.title = title;
+		}
+		nav.children[1].after(pageNumber);
+		const topActions = document.createElement("nav");
+		topActions.setAttribute("aria-label", "뷰어 설정 및 닫기");
+		topActions.className = "nv-top-actions";
+		topActions.append(nav.querySelector("[title=\"설정\"]"), nav.querySelector("[title=\"닫기\"]"));
+		nav.className = "nv-page-actions";
+		menu.append(topActions);
+		const panel = menu.querySelector("#nv-settings");
+		const [decrease, value, increase] = panel.children;
+		const fontRow = document.createElement("div");
+		fontRow.className = "nv-setting-row";
+		const caption = document.createElement("span");
+		caption.id = "nv-font-caption";
+		caption.textContent = "폰트 크기";
+		const stepper = document.createElement("div");
+		stepper.className = "nv-stepper";
+		stepper.setAttribute("role", "group");
+		stepper.setAttribute("aria-labelledby", caption.id);
+		for (const [button, sign, name] of [[
+			decrease,
+			"−",
+			"폰트 크기 줄이기"
+		], [
+			increase,
+			"+",
+			"폰트 크기 키우기"
+		]]) {
+			button.textContent = sign;
+			button.setAttribute("aria-label", name);
+			button.title = name;
+		}
+		value.setAttribute("aria-live", "polite");
+		stepper.append(decrease, value, increase);
+		fontRow.append(caption, stepper);
+		panel.prepend(fontRow);
+		return updateHeader;
+	}
+	var style_default = "#nv-launch,#nv-reader button,#nv-reader select{background:var(--nv-panel,#fff);min-height:44px;color:var(--nv-ink,#262724);cursor:pointer;border:1px solid #8888;border-radius:10px;padding:6px 12px;font:500 15px/1.3 system-ui,sans-serif}#nv-launch{right:16px;bottom:max(18px, env(safe-area-inset-bottom));z-index:99999;position:fixed;box-shadow:0 2px 12px #0002}#nv-reader{--nv-bg:#fff;--nv-panel:#fafafa;--nv-ink:#262724;z-index:2147483646;background:var(--nv-bg);color:var(--nv-ink);font:16px/1.5 system-ui,sans-serif;position:fixed;inset:0}#nv-reader[data-theme=paper]{--nv-bg:#f3ead6;--nv-panel:#fff5e1;--nv-ink:#382e21}#nv-reader[data-theme=dark]{--nv-bg:#191b1c;--nv-panel:#292c2d;--nv-ink:#e6e3dc}#nv-reader [hidden],#nv-launch[hidden]{display:none!important}#nv-scroll{inset:max(12px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom));overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;position:absolute;overflow:auto}#nv-reader[data-mode=page] #nv-scroll{touch-action:pinch-zoom;overflow:hidden}#nv-reader .theme-novel-content{box-sizing:border-box;width:100%;max-width:var(--nv-width);min-height:0;color:var(--nv-ink);--theme-novel-text-color:var(--nv-ink);--novel-think-color:var(--nv-ink);line-height:var(--nv-leading);background:0 0;margin:auto;padding:6px clamp(16px,4vw,40px)}#nv-reader[data-theme=dark] .theme-novel-content{--theme-novel-link-color:#a9cfff}#nv-end{margin:16px auto 24px;display:block}#nv-menu nav,#nv-settings{flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;display:flex}#nv-reader button:disabled{opacity:.45;cursor:default}#nv-reader button[aria-pressed=true]{background:var(--nv-ink);color:var(--nv-bg)}#nv-reader :focus-visible,#nv-launch:focus-visible{outline-offset:1px;outline:3px solid #528bc9}#nv-settings label{font:inherit;margin:0}#nv-reader #nv-menu{box-sizing:border-box;left:50%;bottom:max(12px,env(safe-area-inset-bottom));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);background:#141820ed;border:1px solid #ffffff29;border-radius:20px;grid-template-columns:minmax(0,1fr) auto;width:max-content;max-width:calc(100% - 12px);padding:4px;display:grid;position:absolute;overflow:visible;transform:translate(-50%);box-shadow:0 5px 20px #10152235}#nv-reader #nv-menu[hidden]{display:none}#nv-menu .nv-page-actions{border-top:1px solid #ffffff20;grid-area:2/1/3/3}#nv-menu .nv-top-actions{grid-area:1/2;justify-self:end}#nv-menu .nv-chapter-heading{color:#f2f4fa;grid-area:1/1;align-self:center;align-items:center;gap:6px;min-width:0;max-width:24ch;margin-inline:10px 4px;font:600 14px/1.4 system-ui,sans-serif;display:flex}#nv-menu .nv-chapter-number{white-space:nowrap;color:#bed6f6;flex:none}#nv-menu .nv-chapter-title{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}#nv-menu nav{flex-wrap:nowrap;gap:0}#nv-reader #nv-menu nav button{box-sizing:border-box;color:#f2f4fa;background:0 0;border:0;border-radius:14px;place-items:center;width:clamp(32px,9.8vw,44px);height:44px;padding:0;display:grid}#nv-menu nav svg{fill:none;stroke:currentColor;stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px}#nv-menu nav button[aria-pressed]:before{display:none}#nv-reader #nv-menu nav button:is([aria-expanded=true],[aria-pressed=true]){color:#b7d7ff;background:#ffffff12}#nv-menu nav button[aria-pressed=true] svg{fill:currentColor}#nv-menu nav button:disabled{opacity:.3}.nv-page-number{color:#dce1eb;white-space:nowrap;font-variant-numeric:tabular-nums;padding:0 2px;font:550 12px/1 system-ui,sans-serif}#nv-menu #nv-settings{box-sizing:border-box;pointer-events:auto;background:var(--nv-panel);width:min(310px,100vw - 24px);max-height:calc(100dvh - 145px);color:var(--nv-ink);border:1px solid #8885;border-radius:16px;justify-content:start;gap:8px;padding:12px;position:absolute;bottom:calc(100% + 8px);left:50%;overflow:auto;transform:translate(-50%);box-shadow:0 4px 16px #0002}#nv-menu #nv-settings :is(label,.nv-setting-row){grid-template-columns:5.25rem minmax(0,1fr);align-items:center;gap:8px;width:100%;font-size:14px;display:grid}#nv-settings select{box-sizing:border-box;width:100%;min-width:0}.nv-stepper{text-align:center;border:1px solid #8888;border-radius:10px;grid-template-columns:44px 1fr 44px;align-items:center;display:grid}#nv-reader .nv-stepper button{background:0 0;border:0;padding:0;font-size:20px}.nv-stepper span{font-variant-numeric:tabular-nums}@media (hover:hover){#nv-reader #nv-menu nav button:not(:disabled):hover{background:#ffffff1c}}";
 	(() => {
 		if (!/^\/novel\/\d+\/\d+\/?$/.test(location.pathname) || document.querySelector("#nv-launch")) return;
 		const episode = location.pathname;
@@ -80,7 +157,7 @@
 		reader.setAttribute("role", "dialog");
 		reader.setAttribute("aria-modal", "true");
 		reader.setAttribute("aria-label", "소설 뷰어");
-		reader.innerHTML = "<div id=\"nv-scroll\"></div><div id=\"nv-menu\" hidden><div id=\"nv-info\"></div><nav aria-label=\"독서 메뉴\"></nav><div id=\"nv-settings\" hidden></div></div>";
+		reader.innerHTML = "<div id=\"nv-scroll\"></div><div id=\"nv-menu\" hidden><nav aria-label=\"독서 메뉴\"></nav><div id=\"nv-settings\" hidden></div></div>";
 		const viewport = reader.querySelector("#nv-scroll");
 		const edge = (side) => {
 			const point = document.createElement("span");
@@ -108,7 +185,6 @@
 		}
 		const menu = reader.querySelector("#nv-menu");
 		const settings = reader.querySelector("#nv-settings");
-		const info = reader.querySelector("#nv-info");
 		const link = (direction) => query(".theme-novel-nav a[rel~=\"" + direction + "\"]");
 		const end = button("다음화 읽기", () => navigate("next"));
 		end.id = "nv-end";
@@ -149,6 +225,7 @@
 			label.append(select);
 			settings.append(label);
 		}
+		const updateHeader = configureMenu(menu);
 		let host, marker, pointer, saveTimer, wheelTime = -Infinity;
 		let progress = 0;
 		const clamp = (n) => Math.max(0, Math.min(1, Number(n) || 0));
@@ -180,8 +257,8 @@
 			nextPage.disabled = viewport.scrollTop >= range() - 1;
 			const count = Math.ceil(range() / step()) + 1;
 			const current = nextPage.disabled ? count : Math.min(count, Math.floor((viewport.scrollTop + 1) / step()) + 1);
-			const position = prefs.mode === "page" ? current + " / " + count + "쪽" : Math.round(fraction() * 100) + "%";
-			info.textContent = (query(".theme-novel-title")?.textContent.trim() || "") + " · " + position;
+			const position = prefs.mode === "page" ? current + " / " + count : Math.round(fraction() * 100) + "%";
+			updateHeader(position);
 			fontLabel.textContent = query("[data-theme-novel-font-label]")?.textContent || "";
 			const originalBubbles = query("[data-theme-novel-bubbles]");
 			bubbles.hidden = !originalBubbles || originalBubbles.hidden;

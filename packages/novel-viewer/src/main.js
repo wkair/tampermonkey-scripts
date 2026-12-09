@@ -1,3 +1,4 @@
+import { configureMenu } from './icon-menu.js';
 import stylesheet from './style.css?inline';
 
 (() => {
@@ -46,7 +47,7 @@ import stylesheet from './style.css?inline';
   reader.setAttribute('role', 'dialog');
   reader.setAttribute('aria-modal', 'true');
   reader.setAttribute('aria-label', '소설 뷰어');
-  reader.innerHTML = '<div id="nv-scroll"></div><div id="nv-menu" hidden><div id="nv-info"></div><nav aria-label="독서 메뉴"></nav><div id="nv-settings" hidden></div></div>';
+  reader.innerHTML = '<div id="nv-scroll"></div><div id="nv-menu" hidden><nav aria-label="독서 메뉴"></nav><div id="nv-settings" hidden></div></div>';
   const viewport = reader.querySelector('#nv-scroll');
   // Measure the rendered reading axis, including transforms on the page or reader.
   const edge = side => {
@@ -71,7 +72,6 @@ import stylesheet from './style.css?inline';
   }
   const menu = reader.querySelector('#nv-menu');
   const settings = reader.querySelector('#nv-settings');
-  const info = reader.querySelector('#nv-info');
   const link = direction => query('.theme-novel-nav a[rel~="' + direction + '"]');
   const end = button('다음화 읽기', () => navigate('next'));
   end.id = 'nv-end';
@@ -108,6 +108,7 @@ import stylesheet from './style.css?inline';
     settings.append(label);
   }
 
+  const updateHeader = configureMenu(menu);
   let host, marker, pointer, saveTimer, wheelTime = -Infinity;
   let progress = 0;
   const clamp = n => Math.max(0, Math.min(1, Number(n) || 0));
@@ -139,8 +140,8 @@ import stylesheet from './style.css?inline';
     nextPage.disabled = viewport.scrollTop >= range() - 1;
     const count = Math.ceil(range() / step()) + 1;
     const current = nextPage.disabled ? count : Math.min(count, Math.floor((viewport.scrollTop + 1) / step()) + 1);
-    const position = prefs.mode === 'page' ? current + ' / ' + count + '쪽' : Math.round(fraction()*100) + '%';
-    info.textContent = (query('.theme-novel-title')?.textContent.trim() || '') + ' · ' + position;
+    const position = prefs.mode === 'page' ? current + ' / ' + count : Math.round(fraction()*100) + '%';
+    updateHeader(position);
     fontLabel.textContent = query('[data-theme-novel-font-label]')?.textContent || '';
     const originalBubbles = query('[data-theme-novel-bubbles]');
     bubbles.hidden = !originalBubbles || originalBubbles.hidden;

@@ -13,17 +13,49 @@
 #nv-reader .theme-novel-content { box-sizing:border-box; width:100%; max-width:var(--nv-width); padding:6px clamp(16px,4vw,40px); margin:auto; min-height:0; background:transparent; color:var(--nv-ink); --theme-novel-text-color:var(--nv-ink); --novel-think-color:var(--nv-ink); line-height:var(--nv-leading); }
 #nv-reader[data-theme=dark] .theme-novel-content { --theme-novel-link-color:#a9cfff; }
 #nv-end { display:block; margin:16px auto 24px; }
-#nv-menu { position:absolute; bottom:max(10px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 16px); max-height:85%; overflow:auto; box-sizing:border-box; padding:10px; background:var(--nv-panel); border:1px solid #8886; border-radius:16px; box-shadow:0 6px 24px #0003; }
 #nv-menu nav, #nv-settings { display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:center; }
 #nv-reader button:disabled { opacity:.45; cursor:default; }
 #nv-reader button[aria-pressed=true] { background:var(--nv-ink); color:var(--nv-bg); }
 #nv-reader :focus-visible, #nv-launch:focus-visible { outline:3px solid #528bc9; outline-offset:1px; }
-#nv-info { text-align:center; margin:0 0 6px; font-size:14px; }
-#nv-settings { padding-top:8px; }
 #nv-settings label { margin:0; font:inherit; }
-#nv-menu button[aria-pressed]::before {
-  content:""; display:inline-block; width:12px; height:16px; margin-right:6px;
-  background:currentColor; vertical-align:-2px;
-  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%,0 0,15% 12%,15% 80%,50% 62%,85% 80%,85% 12%,15% 12%);
+#nv-reader #nv-menu {
+  position:absolute; box-sizing:border-box; left:50%; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%);
+  display:grid; grid-template-columns:minmax(0,1fr) auto; width:max-content; max-width:calc(100% - 12px); padding:4px;
+  border:1px solid #ffffff29; border-radius:20px; background:rgba(20,24,32,.93);
+  backdrop-filter:blur(20px); box-shadow:0 5px 20px #10152235; overflow:visible;
 }
-#nv-menu button[aria-pressed=true]::before { clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
+#nv-reader #nv-menu[hidden] { display:none }
+#nv-menu .nv-page-actions { grid-area:2 / 1 / 3 / 3; border-top:1px solid #ffffff20 }
+#nv-menu .nv-top-actions { grid-area:1 / 2; justify-self:end }
+#nv-menu .nv-chapter-heading {
+  grid-area:1 / 1; align-self:center; min-width:0; max-width:24ch; margin-inline:10px 4px;
+  display:flex; align-items:center; gap:6px; color:#f2f4fa;
+  font:600 14px/1.4 system-ui,sans-serif;
+}
+#nv-menu .nv-chapter-number { flex:none; white-space:nowrap; color:#bed6f6 }
+#nv-menu .nv-chapter-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#nv-menu nav { gap:0; flex-wrap:nowrap }
+#nv-reader #nv-menu nav button {
+  box-sizing:border-box; display:grid; place-items:center; width:clamp(32px,9.8vw,44px);
+  height:44px; padding:0; border:0; border-radius:14px; background:transparent; color:#f2f4fa;
+}
+#nv-menu nav svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+#nv-menu nav button[aria-pressed]::before { display:none }
+#nv-reader #nv-menu nav button:is([aria-expanded=true],[aria-pressed=true]) { color:#b7d7ff; background:#ffffff12 }
+#nv-menu nav button[aria-pressed=true] svg { fill:currentColor }
+#nv-menu nav button:disabled { opacity:.3 }
+.nv-page-number { color:#dce1eb; padding:0 2px; white-space:nowrap; font:550 12px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+#nv-menu #nv-settings {
+  position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%);
+  width:min(310px,calc(100vw - 24px)); box-sizing:border-box; pointer-events:auto;
+  max-height:calc(100dvh - 145px); overflow:auto; padding:12px; justify-content:start; gap:8px;
+  background:var(--nv-panel); color:var(--nv-ink); border:1px solid #8885; border-radius:16px; box-shadow:0 4px 16px #0002;
+}
+#nv-menu #nv-settings :is(label,.nv-setting-row) {
+  display:grid; grid-template-columns:5.25rem minmax(0,1fr); gap:8px; width:100%; align-items:center; font-size:14px;
+}
+#nv-settings select { width:100%; min-width:0; box-sizing:border-box }
+.nv-stepper { display:grid; grid-template-columns:44px 1fr 44px; align-items:center; text-align:center; border:1px solid #8888; border-radius:10px }
+#nv-reader .nv-stepper button { border:0; padding:0; font-size:20px; background:transparent }
+.nv-stepper span { font-variant-numeric:tabular-nums }
+@media(hover:hover) { #nv-reader #nv-menu nav button:not(:disabled):hover { background:#ffffff1c } }

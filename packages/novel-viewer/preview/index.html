@@ -2,7 +2,6 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="/preview/icon-menu.css">
 <title>소설 뷰어 · 메뉴 시안</title>
 <style>
   body { margin:0; color:#292b25; background:#fbfaf6; font:17px/1.8 system-ui,sans-serif }
@@ -46,6 +45,5 @@ document.querySelectorAll('[data-theme-novel-font]').forEach(b=>b.onclick=()=>{
 await import('/dist/novel-viewer.user.js');
 if (!document.querySelector('#nv-reader')) document.querySelector('#nv-launch').click();
 document.querySelector('#nv-reader').dispatchEvent(new KeyboardEvent('keydown',{key:'m',bubbles:true}));
-await import('/preview/icon-menu.js');
 </script>
 </html>

@@ -12,7 +12,7 @@ test('install file points to the repository release and carries its version', ()
 });
 
 test('delayed closed-shadow rendering, native bookmark, close and chapter handoff', async t => {
-  const dom = new JSDOM('<body><main><nav class="theme-novel-nav"><a rel="next" href="/novel/1/3">다음화</a><button data-theme-episode-bookmark aria-pressed="false">책갈피</button></nav><div class="theme-novel-content" data-theme-novel-content></div></main>', {
+  const dom = new JSDOM('<body><main><h1 class="theme-novel-title">길게 표시되는 제목 12화</h1><nav class="theme-novel-nav"><a rel="next" href="/novel/1/3">다음화</a><button data-theme-episode-bookmark aria-pressed="false">책갈피</button></nav><div class="theme-novel-content" data-theme-novel-content></div></main>', {
     url:'https://newtoki1.org/novel/1/2', runScripts:'outside-only'
   });
   t.after(() => dom.window.close());
@@ -41,7 +41,13 @@ test('delayed closed-shadow rendering, native bookmark, close and chapter handof
   await Promise.resolve();
   assert.equal(bookmark.getAttribute('aria-pressed'),'false');
   assert.equal(w.localStorage.length,0);
-  reader.querySelector('nav button:last-child').click();
+  assert.equal(reader.querySelector('.nv-chapter-number').textContent, '12화');
+  assert.equal(reader.querySelector('.nv-chapter-title').textContent, '길게 표시되는 제목');
+  assert.equal(reader.querySelectorAll('nav button svg').length, 7);
+  reader.querySelector('.nv-top-actions [aria-label="설정"]').click();
+  assert.equal(reader.querySelector('#nv-settings').hidden, false);
+  assert.ok(reader.querySelector('.nv-stepper [aria-label="폰트 크기 키우기"]'));
+  reader.querySelector('.nv-top-actions [aria-label="닫기"]').click();
   assert.equal(host.parentElement,doc.querySelector('main'));
   assert.equal(doc.querySelector('#nv-reader'),null);
   assert.equal(w.history.state.tokiNovelOpen,false);
