@@ -135,11 +135,12 @@ import stylesheet from './style.css?inline';
     bookmark.setAttribute('aria-label', original?.getAttribute('aria-label') || '회차 책갈피');
     prevChapter.disabled = !link('prev');
     nextChapter.disabled = !link('next');
-    end.hidden = nextChapter.disabled;
+    end.hidden = prefs.mode === 'page' || nextChapter.disabled;
     prevPage.disabled = viewport.scrollTop < 1;
-    nextPage.disabled = viewport.scrollTop >= range() - 1;
+    const atEnd = viewport.scrollTop >= range() - 1;
+    nextPage.disabled = atEnd && (prefs.mode !== 'page' || nextChapter.disabled);
     const count = Math.ceil(range() / step()) + 1;
-    const current = nextPage.disabled ? count : Math.min(count, Math.floor((viewport.scrollTop + 1) / step()) + 1);
+    const current = atEnd ? count : Math.min(count, Math.floor((viewport.scrollTop + 1) / step()) + 1);
     const position = prefs.mode === 'page' ? current + ' / ' + count : Math.round(fraction()*100) + '%';
     updateHeader(position);
     fontLabel.textContent = query('[data-theme-novel-font-label]')?.textContent || '';
@@ -157,7 +158,12 @@ import stylesheet from './style.css?inline';
     refresh();
   }
   function page(direction) {
-    if (direction > 0 && viewport.scrollTop >= range()-1 || direction < 0 && viewport.scrollTop < 1) {
+    if (direction > 0 && viewport.scrollTop >= range() - 1) {
+      if (prefs.mode === 'page' && link('next')) navigate('next');
+      else showMenu(true);
+      return;
+    }
+    if (direction < 0 && viewport.scrollTop < 1) {
       showMenu(true);
       return;
     }
@@ -197,7 +203,7 @@ import stylesheet from './style.css?inline';
     launch.hidden = true;
     document.body.append(reader);
     viewport.prepend(host);
-    end.hidden = !link('next');
+    end.hidden = prefs.mode === 'page' || !link('next');
     viewport.scrollTop = progress * range();
     markEntry(true);
     reader.focus({preventScroll:true});

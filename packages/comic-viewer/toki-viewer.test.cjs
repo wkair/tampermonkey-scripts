@@ -1455,8 +1455,10 @@ test('episode controls work on the last spread and preserve direction-independen
   next.addEventListener('click', e => { e.preventDefault(); clicked.push('next'); });
   prev.addEventListener('click', e => { e.preventDefault(); clicked.push('prev'); });
   h.open();
-  assert.equal(h.button('다음 2쪽').disabled, true);
-  assert.equal(h.button('다음화').disabled, false);
+  assert.equal(h.button('다음 2쪽').disabled, false);
+  h.button('다음 2쪽').click();
+  assert.deepEqual(clicked.splice(0), ['next']);
+  h.open();
   h.key('l');
   assert.deepEqual(clicked, ['next']);
   h.open();
@@ -1525,7 +1527,7 @@ test('next-episode automatic resume does not request fullscreen without a fresh 
   assert.equal(fs.calls, 2, 'explicit button remains available after resume');
 });
 
-test('swiping past either chapter boundary reveals the menu and stays on that spread', t => {
+test('swiping back at the start shows the menu and swiping forward past the end opens the next episode', t => {
   const h = harness(t, { count: 5 });
   let episodeClicks = 0;
   const next = episodeLink(h, 'next', B);
@@ -1540,14 +1542,13 @@ test('swiping past either chapter boundary reveals the menu and stays on that sp
   assert.deepEqual(h.pages(), ['1', '2']);
   h.button('다음 2쪽').click();
   h.button('다음 2쪽').click();
+  assert.deepEqual(h.pages(), ['5']);
+  assert.equal(episodeClicks, 0);
   spread.click();
   touch(h, spread, 'touchstart', 20, 50);
   touch(h, spread, 'touchend', 140, 50);
-  assert.equal(toolbar.hidden, false);
-  assert.deepEqual(h.pages(), ['5']);
-  spread.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1 }));
-  assert.equal(toolbar.hidden, false, 'the follow-up click must not hide the menu again');
-  assert.equal(episodeClicks, 0);
+  assert.equal(episodeClicks, 1);
+  assert.equal(h.viewer(), null);
 });
 
 test('boundary menu gestures follow LTR direction and cover pairing', t => {

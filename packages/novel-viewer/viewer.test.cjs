@@ -52,3 +52,25 @@ test('delayed closed-shadow rendering, native bookmark, close and chapter handof
   assert.equal(doc.querySelector('#nv-reader'),null);
   assert.equal(w.history.state.tokiNovelOpen,false);
 });
+
+test('forward input opens the next episode only after reaching the last page', t => {
+  const dom = new JSDOM('<main><nav class="theme-novel-nav"><a rel="next" href="#next">다음화</a></nav><div data-theme-novel-content data-theme-novel-rendered="1"></div></main>', {
+    url: 'https://newtoki1.org/novel/1/2', runScripts: 'outside-only'
+  });
+  const w = dom.window;
+  t.after(() => w.close());
+  w.ResizeObserver = class { observe() {} disconnect() {} };
+  w.eval(bundle);
+  const doc = w.document;
+  doc.querySelector('#nv-launch').click();
+  const viewport = doc.querySelector('#nv-scroll');
+  Object.defineProperties(viewport, {clientHeight: {value: 100}, scrollHeight: {value: 164}});
+  const forward = () => w.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'PageDown'}));
+  assert.equal(doc.querySelector('#nv-end').hidden, true);
+  forward();
+  assert.equal(viewport.scrollTop, 64);
+  assert.equal(w.location.hash, '');
+  forward();
+  assert.equal(w.location.hash, '#next');
+  assert.equal(doc.querySelector('#nv-menu').hidden, true);
+});

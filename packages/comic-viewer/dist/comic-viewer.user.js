@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 뷰어 (새 테마 호환 수정본)
 // @namespace    https://greasyfork.org/ko/users/713014-nanikit
-// @version      261209000003
+// @version      261210000001
 // @author       nanikit (original), compatibility patch
 // @description  두 쪽 보기. i: 열기/닫기, j/k: 다음/이전 두 쪽.
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/comic-viewer/dist/comic-viewer.user.js
@@ -25,7 +25,7 @@
 (function() {
 	"use strict";
 	(() => {
-		const VERSION = "261209000003";
+		const VERSION = "261210000001";
 		const BOOKMARK_SELECTOR = "button[data-theme-episode-bookmark]";
 		const SPREAD_RATIO = 1.2;
 		const RESUME_KEY = "toki-viewer.resume-episode";
@@ -814,9 +814,9 @@
 				}
 				count.textContent = pages.length ? `${start + 1}${pages.length > 1 ? `–${start + pages.length}` : ""} / ${entries.length}` : "이미지 준비 중";
 				previous.disabled = start === 0;
-				next.disabled = !starts.length || start === starts.at(-1);
 				previousEpisode.disabled = !findEpisodeControl("previous");
 				nextEpisode.disabled = !findEpisodeControl("next");
+				next.disabled = !starts.length || start === starts.at(-1) && nextEpisode.disabled;
 				const sourceBookmark = document.querySelector(BOOKMARK_SELECTOR);
 				bookmark.hidden = !sourceBookmark;
 				if (sourceBookmark) {
@@ -854,13 +854,17 @@
 			function move(delta) {
 				const starts = getStarts();
 				const index = starts.indexOf(start);
+				if (delta > 0 && index >= 0 && index === starts.length - 1 && findEpisodeControl("next")) {
+					changeEpisode("next");
+					return;
+				}
 				start = starts[Math.max(0, Math.min(starts.length - 1, index + delta))] ?? 0;
 				draw();
 			}
 			function navigateGesture(delta) {
 				const starts = getStarts();
 				const position = starts.indexOf(start);
-				if (position + delta < 0 || position + delta >= starts.length) setControlsVisible(true);
+				if (position + delta < 0 || position + delta >= starts.length && !findEpisodeControl("next")) setControlsVisible(true);
 				else move(delta);
 			}
 			function changeEpisode(direction) {
