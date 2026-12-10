@@ -86,8 +86,9 @@ import stylesheet from './style.css?inline';
     options.setAttribute('aria-expanded', String(!settings.hidden));
   });
   options.setAttribute('aria-expanded', 'false');
-  const closeButton = button('닫기', close);
-  reader.querySelector('nav').append(prevChapter, prevPage, nextPage, nextChapter, bookmark, options, closeButton);
+  const exitViewer = button('뷰어 나가기', close);
+  const closeMenu = button('메뉴 닫기', () => showMenu(false));
+  reader.querySelector('nav').append(prevChapter, prevPage, nextPage, nextChapter, bookmark, exitViewer, options, closeMenu);
   const fontLabel = document.createElement('span');
   const fontButton = (label, delta) => button(label, () => reflow(() =>
     query('[data-theme-novel-font="' + delta + '"]')?.click()));

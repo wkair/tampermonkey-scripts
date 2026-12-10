@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 소설 뷰어
 // @namespace    https://github.com/wkair/tampermonkey-scripts
-// @version      261210000002
+// @version      261210000003
 // @description  소설 한 쪽 보기와 이어읽기, 회차 이동 및 사이트 책갈피
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
 // @updateURL    https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
@@ -22,7 +22,8 @@
 			"다음화": "M5 6l6 6-6 6 M12 6l6 6-6 6",
 			"책갈피": "M6 4h12v17l-6-4-6 4z",
 			"설정": "M4 7h7m4 0h5 M4 17h3m4 0h9 M11 4v6 M9 14v6",
-			"닫기": "M6 6l12 12 M18 6L6 18"
+			"뷰어 나가기": "M10 4H4v16h6 M9 12h12 M16 7l5 5-5 5",
+			"메뉴 닫기": "M6 6l12 12 M18 6L6 18"
 		};
 		for (const button of nav.querySelectorAll("button")) {
 			const label = button.textContent;
@@ -55,9 +56,9 @@
 		}
 		nav.children[1].after(pageNumber);
 		const topActions = document.createElement("nav");
-		topActions.setAttribute("aria-label", "뷰어 설정 및 닫기");
+		topActions.setAttribute("aria-label", "설정 및 메뉴 닫기");
 		topActions.className = "nv-top-actions";
-		topActions.append(nav.querySelector("[title=\"설정\"]"), nav.querySelector("[title=\"닫기\"]"));
+		topActions.append(nav.querySelector("[title=\"설정\"]"), nav.querySelector("[title=\"메뉴 닫기\"]"));
 		nav.className = "nv-page-actions";
 		menu.append(topActions);
 		const panel = menu.querySelector("#nv-settings");
@@ -199,8 +200,9 @@
 			options.setAttribute("aria-expanded", String(!settings.hidden));
 		});
 		options.setAttribute("aria-expanded", "false");
-		const closeButton = button("닫기", close);
-		reader.querySelector("nav").append(prevChapter, prevPage, nextPage, nextChapter, bookmark, options, closeButton);
+		const exitViewer = button("뷰어 나가기", close);
+		const closeMenu = button("메뉴 닫기", () => showMenu(false));
+		reader.querySelector("nav").append(prevChapter, prevPage, nextPage, nextChapter, bookmark, exitViewer, options, closeMenu);
 		const fontLabel = document.createElement("span");
 		const fontButton = (label, delta) => button(label, () => reflow(() => query("[data-theme-novel-font=\"" + delta + "\"]")?.click()));
 		const bubbles = button("말풍선", () => reflow(() => query("[data-theme-novel-bubbles]")?.click()));

@@ -7,7 +7,8 @@ export function configureMenu(menu) {
     '다음화': 'M5 6l6 6-6 6 M12 6l6 6-6 6',
     '책갈피': 'M6 4h12v17l-6-4-6 4z',
     '설정': 'M4 7h7m4 0h5 M4 17h3m4 0h9 M11 4v6 M9 14v6',
-    '닫기': 'M6 6l12 12 M18 6L6 18'
+    '뷰어 나가기': 'M10 4H4v16h6 M9 12h12 M16 7l5 5-5 5',
+    '메뉴 닫기': 'M6 6l12 12 M18 6L6 18'
   };
   for (const button of nav.querySelectorAll('button')) {
     const label = button.textContent;
@@ -41,9 +42,9 @@ export function configureMenu(menu) {
   nav.children[1].after(pageNumber);
 
   const topActions = document.createElement('nav');
-  topActions.setAttribute('aria-label','뷰어 설정 및 닫기');
+  topActions.setAttribute('aria-label','설정 및 메뉴 닫기');
   topActions.className = 'nv-top-actions';
-  topActions.append(nav.querySelector('[title="설정"]'), nav.querySelector('[title="닫기"]'));
+  topActions.append(nav.querySelector('[title="설정"]'), nav.querySelector('[title="메뉴 닫기"]'));
   nav.className = 'nv-page-actions';
   menu.append(topActions);
 
