@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 소설 뷰어
 // @namespace    https://github.com/wkair/tampermonkey-scripts
-// @version      261210000003
+// @version      261210000004
 // @description  소설 한 쪽 보기와 이어읽기, 회차 이동 및 사이트 책갈피
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
 // @updateURL    https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/novel-viewer/dist/novel-viewer.user.js
@@ -186,7 +186,12 @@
 		}
 		const menu = reader.querySelector("#nv-menu");
 		const settings = reader.querySelector("#nv-settings");
-		const link = (direction) => query(".theme-novel-nav a[rel~=\"" + direction + "\"]");
+		function link(direction) {
+			const navLink = ".theme-novel-nav a[href]";
+			const explicit = query(navLink + "[rel~=\"" + direction + "\"]");
+			if (explicit || direction !== "prev") return explicit;
+			return Array.from(document.querySelectorAll(navLink)).find((anchor) => anchor.textContent.trim() === "이전화");
+		}
 		const end = button("다음화 읽기", () => navigate("next"));
 		end.id = "nv-end";
 		viewport.append(end);

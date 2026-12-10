@@ -72,7 +72,12 @@ import stylesheet from './style.css?inline';
   }
   const menu = reader.querySelector('#nv-menu');
   const settings = reader.querySelector('#nv-settings');
-  const link = direction => query('.theme-novel-nav a[rel~="' + direction + '"]');
+  function link(direction) {
+    const navLink = '.theme-novel-nav a[href]';
+    const explicit = query(navLink + '[rel~="' + direction + '"]');
+    if (explicit || direction !== 'prev') return explicit;
+    return Array.from(document.querySelectorAll(navLink)).find(anchor => anchor.textContent.trim() === '이전화');
+  }
   const end = button('다음화 읽기', () => navigate('next'));
   end.id = 'nv-end';
   viewport.append(end);

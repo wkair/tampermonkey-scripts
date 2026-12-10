@@ -92,3 +92,25 @@ test('forward input opens the next episode only after reaching the last page', t
   assert.equal(w.location.hash, '#next');
   assert.equal(doc.querySelector('#nv-menu').hidden, true);
 });
+
+test('previous episode uses the native 이전화 link without rel and stays disabled on the first episode', async t => {
+  const dom = new JSDOM('<main><nav class="theme-novel-nav"><button disabled>이전화</button><a href="/novel/1">목록</a></nav><div data-theme-novel-content data-theme-novel-rendered="1"></div></main>', {
+    url: 'https://newtoki1.org/novel/1/2', runScripts: 'outside-only'
+  });
+  const w = dom.window;
+  t.after(() => w.close());
+  w.ResizeObserver = class { observe() {} disconnect() {} };
+  w.eval(bundle);
+  const doc = w.document;
+  doc.querySelector('#nv-launch').click();
+  const previous = doc.querySelector('#nv-reader button[title="이전화"]');
+  assert.equal(previous.disabled, true);
+  const native = doc.createElement('a');
+  native.href = '#previous';
+  native.textContent = '이전화';
+  doc.querySelector('.theme-novel-nav button').replaceWith(native);
+  await Promise.resolve();
+  assert.equal(previous.disabled, false);
+  previous.click();
+  assert.equal(w.location.hash, '#previous');
+});

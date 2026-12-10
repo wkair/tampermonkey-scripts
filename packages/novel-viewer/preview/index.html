@@ -9,7 +9,7 @@
 </style>
 <main>
 <h1 class="theme-novel-title"></h1>
-<nav class="theme-novel-nav"><a rel="prev">이전화</a> <a rel="next">다음화</a> <button data-theme-episode-bookmark aria-pressed="false">책갈피</button></nav>
+<nav class="theme-novel-nav"><a data-preview-prev>이전화</a> <a rel="next">다음화</a> <button data-theme-episode-bookmark aria-pressed="false">책갈피</button></nav>
 <button data-theme-novel-font="-1">글자 −</button><b data-theme-novel-font-label>18px</b><button data-theme-novel-font="1">글자 +</button>
 <button data-theme-novel-bubbles hidden></button>
 <div class="theme-novel-content" data-theme-novel-content data-theme-novel-rendered="1"></div>
@@ -20,7 +20,7 @@ history.replaceState(history.state,'','/novel/1/'+chapter);
 const title = ['문 앞의 편지','비가 그친 서점','빈 우편함에서 발견한 오래된 편지 한 통과 비가 그친 뒤에야 문을 여는 골목 끝 작은 서점의 마지막 손님'][chapter-1];
 document.querySelector('h1').textContent = chapter===3 ? title+' '+chapter+'화' : chapter+'화 · '+title;
 for (const [rel,n] of [['prev',chapter-1],['next',chapter+1]]) {
-  const a=document.querySelector('[rel='+rel+']');
+  const a=document.querySelector(rel === 'prev' ? '[data-preview-prev]' : '[rel=next]');
   if (n>=1 && n<=3) a.href='/novel/1/'+n;
   else a.remove();
 }
