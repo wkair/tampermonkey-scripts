@@ -115,6 +115,19 @@ import stylesheet from './style.css?inline';
   const range = () => Math.max(0, viewport.scrollHeight - viewport.clientHeight);
   const fraction = () => range() ? clamp(viewport.scrollTop / range()) : 0;
   const step = () => Math.max(1, viewport.clientHeight - Math.ceil(parseFloat(getComputedStyle(host).lineHeight) || 36));
+  function restoreLayout(at) {
+    end.hidden = prefs.mode === 'page' || !link('next');
+    if (prefs.mode === 'page') {
+      const stride = step();
+      const overflow = Math.max(0, host.offsetHeight - viewport.clientHeight);
+      const turns = Math.ceil(overflow / stride);
+      viewport.style.setProperty('--nv-tail', (turns * stride - overflow) + 'px');
+      viewport.scrollTop = Math.round(at * turns) * stride;
+    } else {
+      viewport.scrollTop = at * range();
+    }
+    progress = fraction();
+  }
   function applySettings() {
     reader.dataset.mode = prefs.mode;
     reader.dataset.theme = prefs.theme;
@@ -124,7 +137,7 @@ import stylesheet from './style.css?inline';
   function reflow(change) {
     const at = fraction();
     change();
-    viewport.scrollTop = at * range();
+    restoreLayout(at);
     refresh();
   }
   function refresh() {
@@ -186,7 +199,7 @@ import stylesheet from './style.css?inline';
   const originalUI = new MutationObserver(refresh);
   const size = new ResizeObserver(() => {
     if (!host) return;
-    viewport.scrollTop = progress * range();
+    restoreLayout(progress);
     refresh();
   });
   function open(reason) {
@@ -203,8 +216,7 @@ import stylesheet from './style.css?inline';
     launch.hidden = true;
     document.body.append(reader);
     viewport.prepend(host);
-    end.hidden = prefs.mode === 'page' || !link('next');
-    viewport.scrollTop = progress * range();
+    restoreLayout(progress);
     markEntry(true);
     reader.focus({preventScroll:true});
     showMenu(false);

@@ -62,13 +62,21 @@ test('forward input opens the next episode only after reaching the last page', t
   w.ResizeObserver = class { observe() {} disconnect() {} };
   w.eval(bundle);
   const doc = w.document;
+  const host = doc.querySelector('[data-theme-novel-content]');
+  Object.defineProperty(host, 'offsetHeight', {value: 173});
+  Object.defineProperties(w.HTMLElement.prototype, {
+    clientHeight: {get() { return this.id === 'nv-scroll' ? 100 : 0; }},
+    scrollHeight: {get() { return host.offsetHeight + (parseFloat(this.style.getPropertyValue('--nv-tail')) || 0); }}
+  });
   doc.querySelector('#nv-launch').click();
   const viewport = doc.querySelector('#nv-scroll');
-  Object.defineProperties(viewport, {clientHeight: {value: 100}, scrollHeight: {value: 164}});
+  assert.equal(viewport.scrollHeight, 228);
   const forward = () => w.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'PageDown'}));
   assert.equal(doc.querySelector('#nv-end').hidden, true);
   forward();
   assert.equal(viewport.scrollTop, 64);
+  forward();
+  assert.equal(viewport.scrollTop, 128);
   assert.equal(w.location.hash, '');
   forward();
   assert.equal(w.location.hash, '#next');

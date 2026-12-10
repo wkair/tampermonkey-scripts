@@ -10,6 +10,7 @@
 #nv-reader [hidden], #nv-launch[hidden] { display:none !important; }
 #nv-scroll { position:absolute; inset: max(12px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom)); overflow:auto; overscroll-behavior:contain; overflow-anchor:none; scrollbar-width:thin; }
 #nv-reader[data-mode=page] #nv-scroll { overflow:hidden; touch-action:pinch-zoom; }
+#nv-reader[data-mode=page] #nv-scroll::after { content:""; display:block; height:var(--nv-tail, 0px); }
 #nv-reader .theme-novel-content { box-sizing:border-box; width:100%; max-width:var(--nv-width); padding:6px clamp(16px,4vw,40px); margin:auto; min-height:0; background:transparent; color:var(--nv-ink); --theme-novel-text-color:var(--nv-ink); --novel-think-color:var(--nv-ink); line-height:var(--nv-leading); }
 #nv-reader[data-theme=dark] .theme-novel-content { --theme-novel-link-color:#a9cfff; }
 #nv-end { display:block; margin:16px auto 24px; }

@@ -2,7 +2,7 @@
   "name": "토끼 소설 뷰어",
   "namespace": "https://github.com/wkair/tampermonkey-scripts",
   "description": "소설 한 쪽 보기와 이어읽기, 회차 이동 및 사이트 책갈피",
-  "version": "261210000001",
+  "version": "261210000002",
   "match": [
     "https://newtoki1.org/novel/*/*"
   ],
