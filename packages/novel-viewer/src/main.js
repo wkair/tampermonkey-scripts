@@ -17,7 +17,7 @@ import stylesheet from './style.css?inline';
   }
   const choices = {
     mode: [['page', '한 쪽씩'], ['scroll', '스크롤']],
-    nextTap: [['right', '오른쪽이 다음'], ['left', '왼쪽이 다음']],
+    nextTap: [['right', '오른쪽이 다음'], ['left', '왼쪽이 다음'], ['bottom', '아래쪽이 다음'], ['top', '위쪽이 다음']],
     theme: [['light', '밝게'], ['paper', '종이색'], ['dark', '어둡게']],
     leading: [['1.6', '좁게'], ['1.85', '기본'], ['2.1', '넓게']],
     width: [['600px', '좁게'], ['768px', '기본'], ['960px', '넓게']]
@@ -53,21 +53,26 @@ import stylesheet from './style.css?inline';
   const edge = side => {
     const point = document.createElement('span');
     point.setAttribute('aria-hidden', 'true');
-    point.style.cssText = 'position:absolute;top:50%;width:0;height:0;pointer-events:none;' + side + ':0';
+    const middle = side === 'top' || side === 'bottom' ? 'left' : 'top';
+    point.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none;';
+    point.style[middle] = '50%';
+    point.style[side] = '0';
     reader.append(point);
     return point;
   };
   const leftEdge = edge('left');
   const rightEdge = edge('right');
-  function readingPoint(event) {
-    const left = leftEdge.getBoundingClientRect();
-    const right = rightEdge.getBoundingClientRect();
-    const width = Math.hypot(right.x - left.x, right.y - left.y);
+  const topEdge = edge('top');
+  const bottomEdge = edge('bottom');
+  function readingPoint(event, startEdge = leftEdge, endEdge = rightEdge) {
+    const start = startEdge.getBoundingClientRect();
+    const end = endEdge.getBoundingClientRect();
+    const width = Math.hypot(end.x - start.x, end.y - start.y);
     if (!width) return null;
-    const ux = (right.x - left.x) / width;
-    const uy = (right.y - left.y) / width;
-    const dx = event.clientX - left.x;
-    const dy = event.clientY - left.y;
+    const ux = (end.x - start.x) / width;
+    const uy = (end.y - start.y) / width;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
     return {x: dx * ux + dy * uy, y: dy * ux - dx * uy, width};
   }
   const menu = reader.querySelector('#nv-menu');
@@ -279,11 +284,14 @@ import stylesheet from './style.css?inline';
     if (prefs.mode === 'page' && Math.abs(dx)>48 && Math.abs(dx)>Math.abs(dy)*1.5) {
       page(dx < 0 ? 1 : -1);
     } else if (Math.hypot(dx,dy)<10 && event.timeStamp-start.time<450) {
-      const x = point.x / point.width;
-      if (prefs.mode === 'scroll' || (x >= .4 && x <= .6)) showMenu(menu.hidden);
+      const vertical = prefs.nextTap === 'top' || prefs.nextTap === 'bottom';
+      const tap = vertical ? readingPoint(event, topEdge, bottomEdge) : point;
+      if (!tap) return;
+      const position = tap.x / tap.width;
+      if (prefs.mode === 'scroll' || (position >= .4 && position <= .6)) showMenu(menu.hidden);
       else {
-        const side = x < .4 ? 'left' : 'right';
-        page(side === prefs.nextTap ? 1 : -1);
+        const forwardAtStart = prefs.nextTap === 'left' || prefs.nextTap === 'top';
+        page((position < .4) === forwardAtStart ? 1 : -1);
       }
     }
   });

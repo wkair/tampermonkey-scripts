@@ -114,3 +114,45 @@ test('previous episode uses the native 이전화 link without rel and stays disa
   previous.click();
   assert.equal(w.location.hash, '#previous');
 });
+
+test('vertical tap directions use the reader height and keep the middle band for the menu', t => {
+  const dom = new JSDOM('<main><div data-theme-novel-content data-theme-novel-rendered="1"></div></main>', {
+    url: 'https://newtoki1.org/novel/1/2', runScripts: 'outside-only'
+  });
+  const w = dom.window;
+  t.after(() => w.close());
+  w.ResizeObserver = class { observe() {} disconnect() {} };
+  w.eval(bundle);
+  const doc = w.document;
+  doc.querySelector('#nv-launch').click();
+  const viewport = doc.querySelector('#nv-scroll');
+  Object.defineProperties(viewport, {clientHeight: {value: 500}, scrollHeight: {value: 2000}});
+  for (const edge of doc.querySelectorAll('#nv-reader > span')) {
+    edge.getBoundingClientRect = () => ({
+      x: edge.style.right ? 300 : parseFloat(edge.style.left) * 3,
+      y: edge.style.bottom ? 500 : parseFloat(edge.style.top) * 5
+    });
+  }
+  const select = doc.querySelector('option[value="bottom"]').parentElement;
+  const menu = doc.querySelector('#nv-menu');
+  for (const direction of ['bottom', 'top']) {
+    select.value = direction;
+    select.dispatchEvent(new w.Event('change'));
+    assert.equal(JSON.parse(w.localStorage.getItem('toki-novel:settings')).nextTap, direction);
+    function tap(y) {
+      for (const type of ['pointerdown', 'pointerup']) {
+        const event = new w.MouseEvent(type, {clientX: 150, clientY: y});
+        Object.defineProperties(event, {isPrimary: {value: true}, pointerId: {value: 1}});
+        viewport.dispatchEvent(event);
+      }
+    }
+    tap(direction === 'bottom' ? 450 : 50);
+    assert.ok(viewport.scrollTop > 0);
+    tap(direction === 'bottom' ? 50 : 450);
+    assert.equal(viewport.scrollTop, 0);
+    tap(200);
+    assert.equal(menu.hidden, false);
+    tap(300);
+    assert.equal(menu.hidden, true);
+  }
+});
