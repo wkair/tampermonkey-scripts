@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 뷰어 (새 테마 호환 수정본)
 // @namespace    https://greasyfork.org/ko/users/713014-nanikit
-// @version      261210000001
+// @version      261214000004
 // @author       nanikit (original), compatibility patch
 // @description  두 쪽 보기. i: 열기/닫기, j/k: 다음/이전 두 쪽.
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/comic-viewer/dist/comic-viewer.user.js
@@ -25,7 +25,7 @@
 (function() {
 	"use strict";
 	(() => {
-		const VERSION = "261210000001";
+		const VERSION = "261214000004";
 		const BOOKMARK_SELECTOR = "button[data-theme-episode-bookmark]";
 		const SPREAD_RATIO = 1.2;
 		const RESUME_KEY = "toki-viewer.resume-episode";
@@ -160,7 +160,7 @@
 			};
 		}
 		function observeSource(callback) {
-			const roots = "[data-theme-viewer-images], .theme-viewer-images, .vw-imgs, div.view-padding, #theme-viewer-data";
+			const roots = "head title, [data-theme-viewer-images], .theme-viewer-images, .vw-imgs, div.view-padding, #theme-viewer-data";
 			const episodeControls = `a.theme-viewer-prev, a.theme-viewer-next, .vw-act, #goPrevBtn, #goNextBtn, ${BOOKMARK_SELECTOR}`;
 			const added = roots + ", .theme-viewer-nav, .toon-nav, " + episodeControls;
 			const observer = new MutationObserver((records) => {
@@ -288,9 +288,12 @@
 				ltr: ["M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"],
 				bookmark: ["M6 3h12v18l-6-4-6 4z"],
 				cover: ["M12 5v15M3 4h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v15h-6a3 3 0 0 0-3 2 3 3 0 0 0-3-2H3Z"],
+				contain: ["M3 5h18v14H3z", "M9 8h6v8H9z"],
+				height: ["M5 3h14M5 21h14M12 6v12m-3-9 3-3 3 3m-6 6 3 3 3-3"],
+				width: ["M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"],
 				expand: ["M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"],
 				collapse: ["M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"],
-				close: ["m6 6 12 12M18 6 6 18"]
+				exit: ["M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4", "M9 12h12m-5-5 5 5-5 5"]
 			};
 			button.title = label;
 			button.setAttribute("aria-label", label);
@@ -398,8 +401,6 @@
 				} catch (_) {}
 				draw();
 			}, report);
-			fitButton.dataset.tokiFit = "";
-			fitButton.style.cssText = "flex:none;height:44px;min-height:44px;min-width:80px;padding:0 8px;border:1px solid #ffffff24;border-radius:12px;background:#ffffff0d;color:#e5eaf3;font:500 13px system-ui,sans-serif;white-space:nowrap;touch-action:manipulation;cursor:pointer";
 			const pairing = makeButton("첫 장 단독", () => {
 				cover = !cover;
 				coverPreference = cover;
@@ -420,9 +421,14 @@
 			pager.append(previousEpisode, previous, count, next, nextEpisode);
 			const tools = document.createElement("div");
 			tools.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;max-width:100%";
-			tools.append(fitButton, direction, pairing, bookmark, fullscreenButton, closeButton);
-			toolbar.append(pager, tools);
-			setToolIcon(closeButton, "닫기", "close");
+			tools.append(fitButton, direction, pairing, bookmark, fullscreenButton);
+			const headingRow = document.createElement("div");
+			headingRow.style.cssText = "display:flex;flex:0 0 100%;min-width:0;align-items:center;justify-content:flex-end;gap:4px";
+			const episodeHeading = document.createElement("div");
+			episodeHeading.style.cssText = "flex:1;min-width:0;padding-left:8px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/1.4 system-ui,sans-serif";
+			headingRow.append(episodeHeading, closeButton);
+			toolbar.append(headingRow, pager, tools);
+			setToolIcon(closeButton, "닫기", "exit");
 			function updateFullscreenButton(event) {
 				if (!closed && event?.type === "fullscreenchange" && document.fullscreenElement === document.documentElement && dialog.open && typeof dialog.close === "function" && typeof dialog.showModal === "function") try {
 					dialog.close();
@@ -818,6 +824,14 @@
 				nextEpisode.disabled = !findEpisodeControl("next");
 				next.disabled = !starts.length || start === starts.at(-1) && nextEpisode.disabled;
 				const sourceBookmark = document.querySelector(BOOKMARK_SELECTOR);
+				const title = document.title.trim().replace(/\s*[|>›»]\s*(?:뉴토끼|마나토끼|북토끼).*$/, "").trim();
+				const episode = title.match(/(?:제\s*)?(\d+(?:\.\d+)?)\s*화/u);
+				const number = sourceBookmark?.dataset.bookmarkEpisodeNumber || episode?.[1];
+				const name = episode ? (title.slice(0, episode.index) + " " + title.slice(episode.index + episode[0].length)).replace(/^[\s·|:–-]+|[\s·|:–-]+$/g, "").trim() : title;
+				const heading = [number && `${number}화`, name].filter(Boolean).join(" · ");
+				episodeHeading.hidden = !heading;
+				episodeHeading.textContent = heading;
+				episodeHeading.title = heading;
 				bookmark.hidden = !sourceBookmark;
 				if (sourceBookmark) {
 					bookmark.disabled = sourceBookmark.disabled || sourceBookmark.getAttribute("aria-disabled") === "true";
@@ -832,8 +846,7 @@
 				setToolIcon(direction, rtl ? "읽기: 우→좌" : "읽기: 좌→우", rtl ? "rtl" : "ltr");
 				setToolIcon(pairing, "첫 장 단독", "cover");
 				const fitIndex = FIT_MODES.findIndex((mode) => mode.value === fit);
-				fitButton.textContent = FIT_MODES[fitIndex].label;
-				fitButton.setAttribute("aria-label", FIT_MODES[fitIndex].label);
+				setToolIcon(fitButton, FIT_MODES[fitIndex].label, fit);
 				fitButton.title = `${FIT_MODES[fitIndex].label} · 누르면 ${FIT_MODES[(fitIndex + 1) % FIT_MODES.length].label}`;
 				fitButton.dataset.tokiFit = fit;
 				pager.style.flexDirection = rtl ? "row-reverse" : "row";
