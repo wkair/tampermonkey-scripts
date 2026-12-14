@@ -839,10 +839,9 @@ test('toolbar auto-hides and a touch tap shows it without duplicate click toggli
   assert.equal(h.d.activeElement, spread, 'do not keep focus on a hidden control');
   touch(h, spread, 'touchstart');
   touch(h, spread, 'touchend');
+  spread.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1 }));
   assert.equal(toolbar.hidden, true, 'wait for the double-tap window');
   gestures.flush(320);
-  assert.equal(toolbar.hidden, false);
-  spread.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1 }));
   assert.equal(toolbar.hidden, false);
 });
 
@@ -1149,6 +1148,23 @@ test('mouse hold works at fit size and a source replacement dismisses a stale po
   assert.deepEqual(h.pages(), ['1', '2']);
 });
 
+test('a short tap at browser zoom waits for the native click before turning a page', t => {
+  const h = zoomHarness(t);
+  const timers = gestureTimers(h);
+  const click = x => h.spread.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1, clientX: x }));
+  click(100);
+  assert.deepEqual(h.pages(), ['3', '4']);
+  h.w.visualViewport = { scale: 1.5 };
+  touch(h, h.spread, 'touchstart', 700, 200);
+  assert.equal(touch(h, h.spread, 'touchend', 700, 200).defaultPrevented, false);
+  timers.flush(320);
+  assert.deepEqual(h.pages(), ['3', '4']);
+  click(700);
+  assert.deepEqual(h.pages(), ['3', '4']);
+  timers.flush(320);
+  assert.deepEqual(h.pages(), ['1', '2']);
+});
+
 for (const rtl of [true, false]) {
   test(`40:20:40 touch zones respect direction and chapter boundaries (RTL: ${rtl})`, t => {
     const h = zoomHarness(t);
@@ -1158,6 +1174,7 @@ for (const rtl of [true, false]) {
     const tap = x => {
       touch(h, h.spread, 'touchstart', x, 200);
       touch(h, h.spread, 'touchend', x, 200);
+      h.spread.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1, clientX: x }));
       timers.flush(320);
     };
     tap(400);
@@ -1182,7 +1199,8 @@ test('double tap, pinch and long press consume side taps without an extra page t
   const timers = gestureTimers(h);
   const tap = () => {
     touch(h, h.spread, 'touchstart', 100, 200);
-    touch(h, h.spread, 'touchend', 100, 200);
+    const release = touch(h, h.spread, 'touchend', 100, 200);
+    if (!release.defaultPrevented) h.spread.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1, clientX: 100 }));
   };
   tap();
   assert.deepEqual(h.pages(), ['1', '2'], 'side tap waits for a second tap');

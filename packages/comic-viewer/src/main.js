@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "261214000004";
+  const VERSION = "261214000006";
   const BOOKMARK_SELECTOR = "button[data-theme-episode-bookmark]";
   const SPREAD_RATIO = 1.2;
   const RESUME_KEY = "toki-viewer.resume-episode";
@@ -985,34 +985,31 @@
       const initial = swipe;
       swipe = null;
       const point = [...event.changedTouches].find((point) => point.identifier === initial?.id);
-      if (!initial || !point || event.touches.length || (window.visualViewport?.scale ?? 1) > 1.05) return;
+      if (!initial || !point || event.touches.length) return;
       const dx = point.clientX - initial.x;
       const dy = point.clientY - initial.y;
       if (!initial.moved && Math.hypot(dx, dy) < 10 && Date.now() - initial.time < 800) {
-        if (event.cancelable) event.preventDefault();
         event.stopPropagation();
-        lastTouchAction = Date.now();
+        cancelTap();
         if (initial.doubleTap) {
-          cancelTap();
+          if (event.cancelable) event.preventDefault();
+          lastTouchAction = Date.now();
           resetZoom();
         } else {
-          cancelTap();
+          // Leave the native click enabled for a short tap.
+          lastTouchAction = -Infinity;
           lastTap = { time: Date.now(), x: point.clientX, y: point.clientY };
-          tapTimer = setTimeout(() => {
-            const tap = lastTap;
-            lastTap = null;
-            if (tap && !closed && !pageMenu) handleTap(tap.x);
-          }, 320);
         }
         return;
       }
       cancelTap();
+      lastTouchAction = Date.now();
       if (initial.panning) {
         if (event.cancelable) event.preventDefault();
         lastTouchAction = Date.now();
         return;
       }
-      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if ((window.visualViewport?.scale ?? 1) > 1.05 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       if (event.cancelable) event.preventDefault();
       event.stopPropagation();
       lastTouchAction = Date.now();
@@ -1054,7 +1051,18 @@
     viewport.addEventListener("click", (event) => {
       if (longPressConsumed) { longPressConsumed = false; lastTouchAction = Date.now(); return; }
       if (event.target.closest("button") || Date.now() - lastTouchAction < 800) return;
-      setControlsVisible(!controlsVisible);
+      if (!event.detail) {
+        setControlsVisible(!controlsVisible);
+        return;
+      }
+      const x = event.clientX;
+      if (lastTap && Date.now() - lastTap.time < 800) {
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => {
+          lastTap = null;
+          if (!closed && !pageMenu) handleTap(x);
+        }, 320);
+      } else handleTap(x);
     });
     viewport.addEventListener("dblclick", (event) => {
       if (event.target.closest("button")) return;
