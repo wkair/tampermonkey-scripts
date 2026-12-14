@@ -35,7 +35,7 @@ function harness(t, { html, count = 6, missing = [], mobile = true, navigation =
   t.after(() => { cleanup(); w.close(); });
   const h = {
     w, d, errors, cleanup,
-    open: () => [...d.querySelectorAll('button')].find(b => b.textContent === '두 쪽 보기').click(),
+    open: () => [...d.querySelectorAll('button')].find(b => b.textContent === '뷰어보기').click(),
     viewer: () => d.querySelector('[data-toki-spread-viewer]'),
     count: () => d.querySelector('[data-toki-page-count]')?.textContent,
     pages: () => [...d.querySelectorAll('[data-toki-page]')].filter(p => p.style.visibility !== 'hidden').map(p => p.dataset.tokiPage),
@@ -96,9 +96,55 @@ function pageSettings(h, page) {
   return h.viewer().querySelector('[data-toki-page-popup]');
 }
 
+test('a single fixed launcher follows episode content across list navigation', async t => {
+  const h = harness(t, { missing: [1, 2, 3, 4, 5, 6] });
+  const launcher = () => [...h.d.querySelectorAll('button')].filter(b => b.textContent === '뷰어보기');
+  h.navigate('/manhwa/10454');
+  assert.equal(launcher().length, 0);
+  h.navigate(A);
+  assert.equal(launcher().length, 1);
+  const panel = launcher()[0].parentElement;
+  assert.equal(panel.style.position, 'fixed');
+  assert.equal(panel.style.right, '16px');
+  assert.equal(panel.textContent, '뷰어보기');
+  h.open();
+  assert.ok(panel.hidden);
+  h.key('Escape');
+  assert.equal(panel.hidden, false);
+  h.d.querySelector('[data-theme-viewer-images]').remove();
+  await settle();
+  assert.equal(launcher().length, 0);
+});
+
+test('resizing between single pages and spreads preserves the exact reading page', t => {
+  const h = harness(t);
+  const resize = width => {
+    h.w.innerWidth = width;
+    h.w.dispatchEvent(new h.w.Event('resize'));
+  };
+  resize(380);
+  h.open();
+  assert.deepEqual(h.pages(), ['1']);
+  const firstFrame = h.viewer().querySelector('[data-toki-page]');
+  assert.equal(firstFrame.style.width, '100%');
+  h.button('다음 1쪽').click();
+  assert.deepEqual(h.pages(), ['2']);
+  resize(600);
+  assert.deepEqual(h.pages(), ['1', '2']);
+  resize(599);
+  assert.deepEqual(h.pages(), ['2']);
+  resize(760);
+  h.button('다음 2쪽').click();
+  assert.deepEqual(h.pages(), ['3', '4']);
+  resize(380);
+  assert.deepEqual(h.pages(), ['3']);
+  h.key('j');
+  assert.deepEqual(h.pages(), ['4']);
+});
+
 test('there is one viewer action and Android Firefox opens two fitted pages side by side', t => {
   const h = harness(t);
-  assert.deepEqual([...h.d.querySelectorAll('button')].map(b => b.textContent), ['두 쪽 보기']);
+  assert.deepEqual([...h.d.querySelectorAll('button')].map(b => b.textContent), ['뷰어보기']);
   h.open();
   assert.ok(h.viewer());
   assert.deepEqual(h.pages(), ['1', '2']);
@@ -232,7 +278,7 @@ for (const mode of ['contain', 'height', 'width']) {
     const storage = Object.fromEntries(Object.entries(h.w.localStorage));
     assert.equal(storage['toki-viewer.image-fit'], mode);
     assert.equal(storage['toki-viewer.reading-direction'], 'ltr');
-    h.button('닫기').click();
+    h.button('뷰어 종료').click();
     h.open();
     assert.equal(h.viewer().querySelector('[data-toki-fit]').dataset.tokiFit, mode);
     assert.ok(h.button('읽기: 좌→우'));
@@ -270,7 +316,7 @@ test('blocked storage preserves fit and direction during reopening and invalid v
   h.open();
   h.button('화면 맞춤').click();
   h.button('읽기: 우→좌').click();
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   h.open();
   assert.ok(h.button('높이 맞춤'));
   assert.ok(h.button('읽기: 좌→우'));
@@ -461,14 +507,14 @@ test('cover preference keeps both on and off choices after closing and reopening
   const h = harness(t);
   h.open();
   h.button('첫 장 단독').click();
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   h.open();
   assert.deepEqual(h.pages(), ['1']);
   assert.equal(h.button('첫 장 단독').getAttribute('aria-pressed'), 'true');
   h.button('다음 2쪽').click();
   assert.deepEqual(h.pages(), ['2', '3']);
   h.button('첫 장 단독').click();
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   h.open();
   assert.deepEqual(h.pages(), ['1', '2']);
   assert.equal(h.button('첫 장 단독').getAttribute('aria-pressed'), 'false');
@@ -515,7 +561,7 @@ test('blocked browser storage still permits cover changes and retains them while
   h.open();
   h.button('첫 장 단독').click();
   assert.deepEqual(h.pages(), ['1']);
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   h.open();
   assert.deepEqual(h.pages(), ['1']);
   assert.deepEqual(h.errors, []);
@@ -664,7 +710,7 @@ test('touch-only open survives overwritten onclick and suppresses a duplicate cl
   touch(h, button, 'touchstart');
   touch(h, button, 'touchend');
   assert.ok(h.viewer());
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   button.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1 }));
   assert.equal(h.viewer(), null);
 });
@@ -741,7 +787,7 @@ test('closing the reader exits fullscreen owned by it', async t => {
   const fs = fullscreenAPI(h);
   h.open();
   await settle();
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   assert.equal(fs.exits, 1);
   assert.equal(h.d.fullscreenElement, null);
   assert.equal(h.viewer(), null);
@@ -772,7 +818,7 @@ test('late fullscreen success after closing is immediately exited', async t => {
   const h = harness(t);
   const fs = fullscreenAPI(h, { deferred: true });
   h.open();
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   fs.resolve();
   await settle();
   assert.equal(fs.exits, 1);
@@ -784,7 +830,7 @@ test('reader close does not exit fullscreen that was already active beforehand',
   const fs = fullscreenAPI(h);
   fs.change(h.d.documentElement);
   h.open();
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   assert.equal(fs.exits, 0);
 });
 
@@ -822,7 +868,7 @@ test('controls overlay the full-height spread instead of reserving image height'
   assert.deepEqual([...h.viewer().querySelectorAll('img')], images, 'toggling controls must not reload pages');
 });
 
-test('toolbar auto-hides and a touch tap shows it without duplicate click toggling', t => {
+test('toolbar stays open until dismissed and center taps toggle it without exiting', t => {
   const h = harness(t);
   const gestures = gestureTimers(h);
   const original = h.w.setTimeout.bind(h.w);
@@ -834,7 +880,10 @@ test('toolbar auto-hides and a touch tap shows it without duplicate click toggli
   h.open();
   const toolbar = h.viewer().querySelector('[data-toki-toolbar]');
   const spread = h.viewer().querySelector('[data-toki-spread]');
-  hide();
+  assert.equal(hide, undefined);
+  assert.equal(toolbar.hidden, false);
+  assert.equal(h.button('전체화면').nextElementSibling, h.button('뷰어 종료'));
+  h.button('메뉴 닫기').click();
   assert.equal(toolbar.hidden, true);
   assert.equal(h.d.activeElement, spread, 'do not keep focus on a hidden control');
   touch(h, spread, 'touchstart');
@@ -843,6 +892,9 @@ test('toolbar auto-hides and a touch tap shows it without duplicate click toggli
   assert.equal(toolbar.hidden, true, 'wait for the double-tap window');
   gestures.flush(320);
   assert.equal(toolbar.hidden, false);
+  spread.click();
+  assert.equal(toolbar.hidden, true);
+  assert.deepEqual(h.pages(), ['1', '2']);
 });
 
 test('swiping turns pages without opening the hidden toolbar', t => {
@@ -1101,7 +1153,7 @@ test('movement, pinch, cancellation and close cancel pending long presses', t =>
   timers.flush(550);
   assert.equal(h.viewer().querySelector('[data-toki-page-popup]'), null);
   touch(h, current, 'touchstart');
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   timers.flush(550);
   assert.equal(h.viewer(), null);
   assert.equal(timers.size(), 0);
@@ -1276,7 +1328,7 @@ test('image cache keeps at most previous/current/next spreads and releases on cl
     assert.equal(h.viewer().querySelectorAll('img').length, 2);
   }
   assert.equal(images[0].hasAttribute('src'), false);
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   assert.equal(images.filter(img => img.hasAttribute('src')).length, 0);
   images.forEach(img => img.dispatchEvent(new h.w.Event('load')));
   assert.equal(h.viewer(), null);
@@ -1510,7 +1562,7 @@ test('next chapter automatically resumes two-page reading once its metadata is c
   assert.ok(h.viewer());
   assert.deepEqual(h.pages(), ['1', '2']);
   assert.equal(h.viewer().querySelector('img').src, 'https://images.example/next1.webp');
-  h.button('닫기').click();
+  h.button('뷰어 종료').click();
   putImage(h, 3, 'https://images.example/next3.webp');
   await settle();
   assert.equal(h.viewer(), null, 'resume intent is consumed, so closing stays closed');
@@ -1526,24 +1578,43 @@ test('keyboard entry also requests fullscreen without a second button press', as
   assert.equal(h.d.fullscreenElement, h.d.documentElement);
 });
 
-test('next-episode automatic resume does not request fullscreen without a fresh gesture', async t => {
-  const h = harness(t);
-  const fs = fullscreenAPI(h);
-  const next = episodeLink(h, 'next', B);
-  next.addEventListener('click', e => { e.preventDefault(); h.navigate(B); });
-  h.open();
-  await settle();
-  assert.equal(fs.calls, 1);
-  h.button('다음화').click();
-  setScope(h, B);
-  putImage(h, 1, 'https://images.example/new1.webp');
-  await settle();
-  assert.ok(h.viewer());
-  assert.equal(fs.calls, 1, 'automatic resume must not attempt another fullscreen request');
-  h.button('전체화면').click();
-  await settle();
-  assert.equal(fs.calls, 2, 'explicit button remains available after resume');
-});
+for (const [before, current] of [[true, false], [false, false], [true, true]]) {
+  test(`first page tap restores fullscreen only if needed (previous=${before}, current=${current})`, async t => {
+    const h = harness(t);
+    const fs = fullscreenAPI(h);
+    const next = episodeLink(h, 'next', B);
+    next.addEventListener('click', e => { e.preventDefault(); h.navigate(B); });
+    h.open();
+    await settle();
+    if (!before) fs.change(null);
+    h.button('다음화').click();
+    setScope(h, B);
+    putImage(h, 1, 'https://images.example/new1.webp');
+    await settle();
+    assert.equal(fs.calls, 1);
+    if (current) fs.change(h.d.documentElement);
+    const viewport = h.viewer().querySelector('[data-toki-viewport]');
+    viewport.getBoundingClientRect = () => ({ left: 0, width: 800 });
+    const tap = x => {
+      touch(h, viewport, 'touchstart', x, 200);
+      touch(h, viewport, 'touchend', x, 200);
+      viewport.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true, detail: 1, clientX: x }));
+    };
+    const timers = gestureTimers(h);
+    tap(400);
+    timers.flush(320);
+    assert.equal(fs.calls, 1);
+    tap(100);
+    const expected = before && !current ? 2 : 1;
+    assert.equal(fs.calls, expected, 'request occurs within the native click');
+    timers.flush(320);
+    assert.deepEqual(h.pages(), ['3', '4']);
+    await settle();
+    fs.change(null);
+    h.button('다음 2쪽').click();
+    assert.equal(fs.calls, expected, 'subsequent turns do not retry');
+  });
+}
 
 test('swiping back at the start shows the menu and swiping forward past the end opens the next episode', t => {
   const h = harness(t, { count: 5 });

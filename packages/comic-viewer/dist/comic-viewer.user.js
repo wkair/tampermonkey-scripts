@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토끼 뷰어 (새 테마 호환 수정본)
 // @namespace    https://greasyfork.org/ko/users/713014-nanikit
-// @version      261214000006
+// @version      261214000012
 // @author       nanikit (original), compatibility patch
 // @description  두 쪽 보기. i: 열기/닫기, j/k: 다음/이전 두 쪽.
 // @downloadURL  https://raw.githubusercontent.com/wkair/tampermonkey-scripts/main/packages/comic-viewer/dist/comic-viewer.user.js
@@ -25,8 +25,9 @@
 (function() {
 	"use strict";
 	(() => {
-		const VERSION = "261214000006";
+		const VERSION = "261214000012";
 		const BOOKMARK_SELECTOR = "button[data-theme-episode-bookmark]";
+		const TWO_PAGE_MIN_WIDTH = 600;
 		const SPREAD_RATIO = 1.2;
 		const RESUME_KEY = "toki-viewer.resume-episode";
 		const COVER_KEY = "toki-viewer.first-page-alone";
@@ -293,6 +294,7 @@
 				width: ["M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"],
 				expand: ["M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"],
 				collapse: ["M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"],
+				closeMenu: ["M6 6l12 12M18 6 6 18"],
 				exit: ["M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4", "M9 12h12m-5-5 5 5-5 5"]
 			};
 			button.title = label;
@@ -325,17 +327,19 @@
 			text.style.cssText = "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
 			button.replaceChildren(svg, text);
 		}
-		function createSpreadViewer(initial, onClose, autoFullscreen = false, onEpisodeNavigation = () => {}) {
+		function createSpreadViewer(initial, onClose, onEpisodeNavigation, resume) {
 			let snapshot = initial;
+			let readingIndex = 0;
 			let start = 0;
+			let singlePage = window.innerWidth < TWO_PAGE_MIN_WIDTH;
 			let cover = coverPreference;
 			let fit = fitPreference;
 			let rtl = directionPreference ? directionPreference === "rtl" : getOrigin() === "manatoki" || /^\/manhwa(?:-end)?\//.test(location.pathname);
 			let closed = false;
 			let ownsFullscreen = false;
+			let restoreOnPageTurn = resume?.fullscreen === true;
 			let fullscreenPending = false;
 			let controlsVisible = true;
-			let controlsTimer;
 			let zoom = 1;
 			let panX = 0;
 			let panY = 0;
@@ -355,13 +359,13 @@
 			const dialog = document.createElement("dialog");
 			dialog.dataset.tokiViewerUi = "";
 			dialog.dataset.tokiSpreadViewer = "";
-			dialog.setAttribute("aria-label", "만화 두 쪽 보기");
+			dialog.setAttribute("aria-label", "만화 뷰어");
 			dialog.style.cssText = "position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;z-index:2147483647;background:#111;color:white;display:block;box-sizing:border-box;font:14px/1.4 sans-serif";
 			const toolbar = document.createElement("div");
 			toolbar.dataset.tokiToolbar = "";
 			toolbar.setAttribute("role", "toolbar");
 			toolbar.setAttribute("aria-label", "두 쪽 보기 조작 메뉴");
-			toolbar.style.cssText = "position:absolute;left:50%;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 26px);transform:translateX(-50%);z-index:2;box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;padding:7px;border:1px solid #ffffff24;border-radius:22px;background:rgba(20,24,32,.9);backdrop-filter:blur(20px);box-shadow:0 8px 32px #0006,0 1px 0 #ffffff0d inset";
+			toolbar.style.cssText = "position:absolute;left:50%;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 26px);transform:translateX(-50%);z-index:2;box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border:1px solid #ffffff24;border-radius:22px;background:rgba(20,24,32,.9);backdrop-filter:blur(20px);box-shadow:0 8px 32px #0006,0 1px 0 #ffffff0d inset";
 			const versionLabel = document.createElement("div");
 			versionLabel.dataset.tokiVersion = "";
 			versionLabel.textContent = `v${VERSION}`;
@@ -372,7 +376,7 @@
 			const count = document.createElement("span");
 			count.dataset.tokiPageCount = "";
 			count.setAttribute("role", "status");
-			count.style.cssText = "min-width:98px;text-align:center;color:#f0f3fa;font:500 14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.3px;white-space:nowrap";
+			count.style.cssText = "padding:0 4px;text-align:center;color:#f0f3fa;font:500 14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.3px;white-space:nowrap";
 			const notice = document.createElement("div");
 			notice.setAttribute("role", "status");
 			notice.style.cssText = "position:absolute;inset:0 0 auto;z-index:3;max-height:30%;overflow:auto;background:#222e;color:#ffcece;text-align:center";
@@ -380,8 +384,8 @@
 				notice.textContent = `실행 오류: ${error?.message || String(error)}`;
 				console.error("[토끼 뷰어]", error);
 			};
-			const previous = makeButton("이전 2쪽", () => move(-1), report);
-			const next = makeButton("다음 2쪽", () => move(1), report);
+			const previous = makeButton("이전 2쪽", () => turnByButton(-1), report);
+			const next = makeButton("다음 2쪽", () => turnByButton(1), report);
 			const previousEpisode = makeButton("이전화", () => changeEpisode("previous"), report);
 			const nextEpisode = makeButton("다음화", () => changeEpisode("next"), report);
 			const direction = makeButton("", () => {
@@ -407,28 +411,29 @@
 				try {
 					localStorage.setItem(COVER_KEY, String(cover));
 				} catch (_) {}
-				start = [...getStarts()].reverse().find((index) => index <= start) ?? 0;
 				draw();
 			}, report);
 			const bookmark = makeButton("회차 책갈피", () => {
 				const source = document.querySelector(BOOKMARK_SELECTOR);
 				if (source?.getAttribute("aria-disabled") !== "true") source?.click();
 			}, report);
-			const closeButton = makeButton("닫기", close, report);
+			const closeMenuButton = makeButton("메뉴 닫기", () => setControlsVisible(false), report);
+			const exitButton = makeButton("뷰어 종료", close, report);
 			const fullscreenButton = makeButton("전체화면", toggleFullscreen, report);
 			const pager = document.createElement("div");
 			pager.style.cssText = "display:flex;align-items:center;gap:0";
 			pager.append(previousEpisode, previous, count, next, nextEpisode);
 			const tools = document.createElement("div");
 			tools.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;max-width:100%";
-			tools.append(fitButton, direction, pairing, bookmark, fullscreenButton);
+			tools.append(fitButton, direction, pairing, bookmark, fullscreenButton, exitButton);
 			const headingRow = document.createElement("div");
-			headingRow.style.cssText = "display:flex;flex:0 0 100%;min-width:0;align-items:center;justify-content:flex-end;gap:4px";
+			headingRow.style.cssText = "display:flex;align-self:stretch;contain:inline-size;min-width:0;align-items:center;justify-content:flex-end;gap:4px";
 			const episodeHeading = document.createElement("div");
 			episodeHeading.style.cssText = "flex:1;min-width:0;padding-left:8px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/1.4 system-ui,sans-serif";
-			headingRow.append(episodeHeading, closeButton);
+			headingRow.append(episodeHeading, closeMenuButton);
 			toolbar.append(headingRow, pager, tools);
-			setToolIcon(closeButton, "닫기", "exit");
+			setToolIcon(closeMenuButton, "메뉴 닫기", "closeMenu");
+			setToolIcon(exitButton, "뷰어 종료", "exit");
 			function updateFullscreenButton(event) {
 				if (!closed && event?.type === "fullscreenchange" && document.fullscreenElement === document.documentElement && dialog.open && typeof dialog.close === "function" && typeof dialog.showModal === "function") try {
 					dialog.close();
@@ -443,6 +448,7 @@
 			}
 			function toggleFullscreen() {
 				if (closed || fullscreenPending) return;
+				restoreOnPageTurn = false;
 				notice.textContent = "";
 				if (document.fullscreenElement) return document.exitFullscreen().catch(report);
 				if (typeof document.documentElement.requestFullscreen !== "function" || document.fullscreenEnabled === false) {
@@ -492,12 +498,17 @@
 			}
 			function resizeViewer() {
 				cancelPendingActions();
+				const narrow = window.innerWidth < TWO_PAGE_MIN_WIDTH;
+				if (singlePage !== narrow) {
+					singlePage = narrow;
+					draw();
+					return;
+				}
 				for (const frame of frames) if (frame.image) styleImage(frame.image, frame);
 				applyZoom();
 			}
 			function setControlsVisible(visible) {
 				if (closed) return;
-				clearTimeout(controlsTimer);
 				controlsVisible = visible;
 				if (!visible && toolbar.contains(document.activeElement)) spread.focus({ preventScroll: true });
 				toolbar.hidden = !visible;
@@ -505,11 +516,7 @@
 				toolbar.style.display = visible ? "flex" : "none";
 				versionLabel.hidden = !visible;
 				versionLabel.style.display = visible ? "block" : "none";
-				if (visible) controlsTimer = setTimeout(() => setControlsVisible(false), 3e3);
 			}
-			toolbar.addEventListener("touchstart", () => setControlsVisible(true), { passive: true });
-			toolbar.addEventListener("pointerdown", () => setControlsVisible(true), { passive: true });
-			toolbar.addEventListener("keydown", () => setControlsVisible(true));
 			const frames = [0, 1].map(() => {
 				const element = document.createElement("section");
 				element.dataset.tokiPage = "";
@@ -546,11 +553,11 @@
 				cancelPress();
 				cancelTap();
 			}
-			function handleTap(x) {
+			function tapDirection(x) {
 				const bounds = viewport.getBoundingClientRect();
 				const position = bounds.width ? (x - bounds.left) / bounds.width : .5;
-				if (zoom > 1 || position >= .4 && position <= .6) setControlsVisible(!controlsVisible);
-				else navigateGesture(position < .4 ? rtl ? 1 : -1 : rtl ? -1 : 1);
+				if (zoom > 1 || position >= .4 && position <= .6) return 0;
+				return position < .4 ? rtl ? 1 : -1 : rtl ? -1 : 1;
 			}
 			function frameAt(target) {
 				const element = target.closest?.("[data-toki-page]");
@@ -591,7 +598,7 @@
 						return;
 					}
 					singleOverrides.set(key, !isSingle(frame.entry));
-					start = snapshot.entries.findIndex((item) => item.key === entry.key);
+					readingIndex = snapshot.entries.findIndex((item) => item.key === entry.key);
 					dismissPageMenu();
 					draw();
 					frames.find((item) => item.entry?.key === entry.key)?.element.focus({ preventScroll: true });
@@ -666,6 +673,7 @@
 				return pageTypes.get(key) === true;
 			}
 			function getStarts(entries = snapshot.current ? snapshot.entries : []) {
+				if (singlePage) return entries.map((_, index) => index);
 				return spreadStarts(entries.length, cover, (index) => isSingle(entries[index]));
 			}
 			function pagesAt(entries, starts, pageStart) {
@@ -800,11 +808,13 @@
 				if (closed) return;
 				const entries = snapshot.current ? snapshot.entries : [];
 				const starts = getStarts(entries);
-				if (!starts.includes(start)) start = [...starts].reverse().find((index) => index <= start) ?? 0;
+				if (entries.length) readingIndex = Math.min(readingIndex, entries.length - 1);
+				start = starts.findLast((index) => index <= readingIndex) ?? 0;
 				const pages = pagesAt(entries, starts, start);
-				const fullWidth = pages.length === 1 && isSingle(pages[0]);
+				const fullWidth = singlePage || pages.length === 1 && isSingle(pages[0]);
 				const displayRtl = cover && start === 0 && pages.length === 1 && !fullWidth ? !rtl : rtl;
 				const nextViewKey = JSON.stringify([
+					singlePage,
 					pages.map((entry) => [entry.key, entry.page?.src]),
 					fullWidth,
 					displayRtl,
@@ -839,12 +849,13 @@
 					setToolIcon(bookmark, sourceBookmark.getAttribute("aria-label") || sourceBookmark.title || "회차 책갈피", "bookmark");
 				} else bookmark.style.display = "none";
 				pairing.setAttribute("aria-pressed", String(cover));
-				setToolIcon(previous, "이전 2쪽", rtl ? "right" : "left");
-				setToolIcon(next, "다음 2쪽", rtl ? "left" : "right");
+				setToolIcon(previous, singlePage ? "이전 1쪽" : "이전 2쪽", rtl ? "right" : "left");
+				setToolIcon(next, singlePage ? "다음 1쪽" : "다음 2쪽", rtl ? "left" : "right");
 				setToolIcon(previousEpisode, "이전화", rtl ? "episodeRight" : "episodeLeft");
 				setToolIcon(nextEpisode, "다음화", rtl ? "episodeLeft" : "episodeRight");
 				setToolIcon(direction, rtl ? "읽기: 우→좌" : "읽기: 좌→우", rtl ? "rtl" : "ltr");
 				setToolIcon(pairing, "첫 장 단독", "cover");
+				if (singlePage) pairing.style.display = "none";
 				const fitIndex = FIT_MODES.findIndex((mode) => mode.value === fit);
 				setToolIcon(fitButton, FIT_MODES[fitIndex].label, fit);
 				fitButton.title = `${FIT_MODES[fitIndex].label} · 누르면 ${FIT_MODES[(fitIndex + 1) % FIT_MODES.length].label}`;
@@ -864,6 +875,17 @@
 				applyZoom();
 				preloadNext(entries, starts);
 			}
+			function restoreFullscreenOnTap(delta) {
+				if (!restoreOnPageTurn || !delta) return;
+				const starts = getStarts();
+				if (starts[starts.indexOf(start) + delta] === void 0) return;
+				restoreOnPageTurn = false;
+				if (!document.fullscreenElement) toggleFullscreen();
+			}
+			function turnByButton(delta) {
+				restoreFullscreenOnTap(delta);
+				move(delta);
+			}
 			function move(delta) {
 				const starts = getStarts();
 				const index = starts.indexOf(start);
@@ -871,7 +893,8 @@
 					changeEpisode("next");
 					return;
 				}
-				start = starts[Math.max(0, Math.min(starts.length - 1, index + delta))] ?? 0;
+				const destination = starts[Math.max(0, Math.min(starts.length - 1, index + delta))];
+				if (destination !== void 0 && destination !== start) readingIndex = destination;
 				draw();
 			}
 			function navigateGesture(delta) {
@@ -893,7 +916,8 @@
 					sessionStorage.setItem(RESUME_KEY, JSON.stringify({
 						from: routeKey(),
 						destination,
-						time: Date.now()
+						time: Date.now(),
+						fullscreen: document.fullscreenElement === document.documentElement
 					}));
 				} catch (_) {}
 				close();
@@ -902,7 +926,6 @@
 			function close() {
 				if (closed) return;
 				closed = true;
-				clearTimeout(controlsTimer);
 				cancelPendingActions();
 				dismissPageMenu(false);
 				for (const frame of frames) frame.unsubscribe?.();
@@ -1156,14 +1179,19 @@
 					setControlsVisible(!controlsVisible);
 					return;
 				}
-				const x = event.clientX;
+				const delta = tapDirection(event.clientX);
+				restoreFullscreenOnTap(delta);
+				const handleTap = () => {
+					if (delta) navigateGesture(delta);
+					else setControlsVisible(!controlsVisible);
+				};
 				if (lastTap && Date.now() - lastTap.time < 800) {
 					clearTimeout(tapTimer);
 					tapTimer = setTimeout(() => {
 						lastTap = null;
-						if (!closed && !pageMenu) handleTap(x);
+						if (!closed && !pageMenu) handleTap();
 					}, 320);
-				} else handleTap(x);
+				} else handleTap();
 			});
 			viewport.addEventListener("dblclick", (event) => {
 				if (event.target.closest("button")) return;
@@ -1202,10 +1230,10 @@
 			document.addEventListener("fullscreenchange", updateFullscreenButton);
 			document.addEventListener("load", sourceLoaded, true);
 			updateFullscreenButton();
-			closeButton.focus({ preventScroll: true });
+			closeMenuButton.focus({ preventScroll: true });
 			draw();
 			setControlsVisible(true);
-			if (autoFullscreen && !document.fullscreenElement) toggleFullscreen();
+			if (!resume && !document.fullscreenElement) toggleFullscreen();
 			return {
 				close,
 				update(value) {
@@ -1232,9 +1260,7 @@
 			let queued = false;
 			const panel = document.createElement("section");
 			panel.dataset.tokiViewerUi = "";
-			panel.style.cssText = "position:relative;z-index:2147483646;isolation:isolate;padding:10px;margin:8px 0;background:#222;color:white;border-radius:8px;font:14px/1.5 sans-serif";
-			const status = document.createElement("div");
-			status.setAttribute("role", "status");
+			panel.style.cssText = "position:fixed;right:16px;bottom:max(18px,env(safe-area-inset-bottom));z-index:99999;text-align:right";
 			const error = document.createElement("div");
 			error.setAttribute("role", "alert");
 			error.style.color = "#ffb5b5";
@@ -1250,13 +1276,17 @@
 					error.textContent = "현재 회차의 이미지가 아직 준비되지 않았습니다.";
 					return;
 				}
+				showViewer();
+			}
+			const open = makeButton("뷰어보기", openViewer, report);
+			panel.append(open, error);
+			function showViewer(resume) {
 				viewer = createSpreadViewer(snapshot, () => {
 					viewer = null;
-				}, true, () => checkpointEpisode(true));
+					panel.hidden = false;
+				}, () => checkpointEpisode(true), resume);
+				panel.hidden = true;
 			}
-			const open = makeButton("두 쪽 보기", openViewer, report);
-			panel.append(status, open, error);
-			const shortcuts = new Map();
 			function checkpointEpisode(force = false) {
 				if (routeKey() !== guard.route || departingEntries && !force) return;
 				const current = collectSnapshot(guard);
@@ -1275,29 +1305,9 @@
 				}
 				snapshot = collectSnapshot(guard);
 				if (snapshot.current) ownedEntries = snapshot.entries;
-				const message = `토끼 뷰어 ${VERSION} · ${snapshot.current ? `페이지 준비 ${snapshot.ready}/${snapshot.entries.length}` : "현재 회차 준비 중"}`;
-				if (status.textContent !== message) status.textContent = message;
-				open.disabled = !snapshot.current || !snapshot.entries.length;
-				const navs = [...document.querySelectorAll(".theme-viewer-nav, .toon-nav")];
-				if (!panel.isConnected) {
-					if (navs[0]) navs[0].after(panel);
-					else document.body.prepend(panel);
-				}
-				for (const [nav, button] of shortcuts) if (!nav.isConnected) {
-					button.remove();
-					shortcuts.delete(nav);
-				}
-				for (const nav of navs.slice(1)) {
-					if (!shortcuts.has(nav)) {
-						const button = makeButton("두 쪽 보기", openViewer, report);
-						button.dataset.tokiViewerUi = "";
-						button.style.position = "relative";
-						button.style.zIndex = "2147483646";
-						nav.prepend(button);
-						shortcuts.set(nav, button);
-					}
-					shortcuts.get(nav).disabled = open.disabled;
-				}
+				if (snapshot.current && snapshot.entries.length) {
+					if (!panel.isConnected) document.body.append(panel);
+				} else panel.remove();
 				viewer?.update(snapshot);
 				if (!viewer && snapshot.current && snapshot.entries.length) {
 					let resume;
@@ -1314,9 +1324,7 @@
 						resume = null;
 					}
 					if (resume) try {
-						viewer = createSpreadViewer(snapshot, () => {
-							viewer = null;
-						}, false, () => checkpointEpisode(true));
+						showViewer(resume);
 					} catch (reason) {
 						report(reason);
 					}
@@ -1385,7 +1393,6 @@
 				removeEventListener("keydown", onKey);
 				removeEventListener("pagehide", onHide);
 				panel.remove();
-				for (const button of shortcuts.values()) button.remove();
 			};
 			const onHide = (event) => {
 				if (!event.persisted) cleanup();

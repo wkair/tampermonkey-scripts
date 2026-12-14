@@ -38,14 +38,14 @@ test('built userscript opens two pages, advances, and closes', t => {
   document.title = '별의 항로 12화 | 뉴토끼';
   window.eval(script);
   const button = text => [...document.querySelectorAll('button')].find(button => button.textContent === text);
-  button('두 쪽 보기').click();
+  button('뷰어보기').click();
   const headingRow = document.querySelector('[data-toki-toolbar]').firstElementChild;
   assert.equal(headingRow.firstElementChild.textContent, '12화 · 별의 항로');
-  assert.equal(headingRow.lastElementChild, button('닫기'));
-  assert.equal(button('닫기').dataset.icon, 'exit');
+  assert.equal(headingRow.lastElementChild, button('메뉴 닫기'));
+  assert.equal(button('뷰어 종료').dataset.icon, 'exit');
   assert.equal(document.querySelector('[data-toki-page-count]').textContent, '1–2 / 4');
   button('다음 2쪽').click();
   assert.equal(document.querySelector('[data-toki-page-count]').textContent, '3–4 / 4');
-  button('닫기').click();
+  button('뷰어 종료').click();
   assert.equal(document.querySelector('[data-toki-spread-viewer]'), null);
 });
